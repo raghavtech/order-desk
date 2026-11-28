@@ -1,0 +1,60 @@
+package com.orderdesk.call;
+
+import com.orderdesk.order.Cart;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Where one phone conversation is: the stage, the cart so far, and what's known about the caller. */
+public class Conversation {
+    public enum Stage {
+        /** Taking items. */
+        ORDERING,
+        NAME,
+        /** Asking whether the caller-ID number is the one to use. */
+        PHONE,
+        /** Waiting for a phone number to be said. */
+        PHONE_NUMBER,
+        ALLERGY,
+        TIME,
+        /** The order was read back; waiting for a yes. */
+        READBACK,
+        /** Placed; asked whether there's anything else. */
+        PLACED,
+        /** Asked for the order number of an earlier order. */
+        STATUS_NUMBER,
+        /** Waiting for a person to take the call. */
+        HANDOFF,
+        ENDED
+    }
+
+    public Stage stage = Stage.ORDERING;
+    public String language = "en";
+    /** Caller ID, E.164; null on a line without it. */
+    public String callerPhone;
+    public final List<Cart.Line> cart = new ArrayList<>();
+    public Integer lastLine;
+    /** The line and choice group the last question was about ("Which spice level for the chicken tikka?"). */
+    public Integer askedLine;
+    public String askedGroup;
+    public String name;
+    /** A returning customer's name, offered for a yes. */
+    public String suggestedName;
+    public String phone;
+    public boolean phoneSettled;
+    public String allergyNote = "";
+    public boolean allergyAsked;
+    public Long requestedAt;
+    public boolean timeAsked;
+    /** Utterances in a row that weren't understood. Two hand the call to a person. */
+    public int misses;
+    public String lastSaid;
+    /** The item the caller just asked about, for "I'll take one". */
+    public String mentioned;
+    public String orderId;
+    public Integer orderNumber;
+    public Long promisedAt;
+    public String handoffReason;
+    /** After a "no" at the read-back, finishing the changes goes straight back to it. */
+    public boolean revising;
+}

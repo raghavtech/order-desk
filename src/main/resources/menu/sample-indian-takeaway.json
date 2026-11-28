@@ -1,0 +1,792 @@
+{
+  "stations": [
+    "Tandoor",
+    "Curry",
+    "Fryer",
+    "Counter"
+  ],
+  "groups": [
+    {
+      "key": "spice",
+      "name": "Spice level",
+      "min": 1,
+      "max": 1,
+      "modifiers": [
+        {
+          "name": "Mild",
+          "aliases": [
+            "not spicy",
+            "no spice",
+            "kids"
+          ]
+        },
+        {
+          "name": "Medium",
+          "aliases": [
+            "normal",
+            "regular"
+          ]
+        },
+        {
+          "name": "Hot",
+          "aliases": [
+            "spicy"
+          ]
+        },
+        {
+          "name": "Extra hot",
+          "aliases": [
+            "very spicy",
+            "indian hot",
+            "extra spicy"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "protein",
+      "name": "Protein",
+      "min": 1,
+      "max": 1,
+      "modifiers": [
+        {
+          "name": "Chicken",
+          "aliases": [
+            "murgh"
+          ]
+        },
+        {
+          "name": "Lamb",
+          "price": 200,
+          "aliases": [
+            "gosht",
+            "mutton"
+          ]
+        },
+        {
+          "name": "Paneer",
+          "allergens": [
+            "milk"
+          ],
+          "aliases": [
+            "cottage cheese"
+          ]
+        },
+        {
+          "name": "Prawn",
+          "price": 300,
+          "allergens": [
+            "shellfish"
+          ],
+          "aliases": [
+            "shrimp",
+            "jhinga"
+          ]
+        },
+        {
+          "name": "Mixed vegetable",
+          "price": -100,
+          "aliases": [
+            "veg",
+            "vegetable",
+            "sabzi"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "rice",
+      "name": "Add rice",
+      "min": 0,
+      "max": 1,
+      "modifiers": [
+        {
+          "name": "Pilau rice",
+          "price": 350,
+          "aliases": [
+            "pilaf",
+            "pulao"
+          ]
+        },
+        {
+          "name": "Plain basmati rice",
+          "price": 300,
+          "aliases": [
+            "plain rice",
+            "white rice",
+            "steamed rice"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "naan-extras",
+      "name": "Naan extras",
+      "min": 0,
+      "max": 2,
+      "modifiers": [
+        {
+          "name": "Extra butter",
+          "price": 50,
+          "allergens": [
+            "milk"
+          ]
+        },
+        {
+          "name": "Cheese",
+          "price": 150,
+          "allergens": [
+            "milk"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "raita",
+      "name": "Raita",
+      "min": 0,
+      "max": 1,
+      "modifiers": [
+        {
+          "name": "Cucumber raita",
+          "price": 250,
+          "allergens": [
+            "milk"
+          ],
+          "aliases": [
+            "raita",
+            "raitha"
+          ]
+        }
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "name": "Starters",
+      "items": [
+        {
+          "name": "Vegetable samosa",
+          "description": "Two crisp pastries filled with spiced potato and peas, with tamarind chutney.",
+          "price": 599,
+          "prep": 8,
+          "station": "Fryer",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "vegetarian",
+            "vegan",
+            "popular"
+          ],
+          "aliases": [
+            "samosa",
+            "samosas",
+            "veg samosa"
+          ]
+        },
+        {
+          "name": "Onion bhaji",
+          "description": "Onion fritters in spiced chickpea batter.",
+          "price": 549,
+          "prep": 8,
+          "station": "Fryer",
+          "tags": [
+            "vegetarian",
+            "vegan",
+            "gluten_free"
+          ],
+          "aliases": [
+            "bhaji",
+            "bhajia",
+            "onion pakora"
+          ]
+        },
+        {
+          "name": "Chicken 65",
+          "description": "Fried chicken bites with curry leaves and red chilli.",
+          "price": 899,
+          "prep": 12,
+          "station": "Fryer",
+          "allergens": [
+            "eggs"
+          ],
+          "tags": [
+            "spicy",
+            "halal"
+          ],
+          "aliases": [
+            "chicken sixty five",
+            "chicken 6 5"
+          ]
+        },
+        {
+          "name": "Gobi Manchurian",
+          "description": "Cauliflower florets tossed in a tangy Indo-Chinese sauce.",
+          "price": 849,
+          "prep": 12,
+          "station": "Fryer",
+          "allergens": [
+            "gluten",
+            "soy"
+          ],
+          "tags": [
+            "vegetarian"
+          ],
+          "aliases": [
+            "gobi",
+            "gobi manchuria",
+            "cauliflower manchurian"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tandoori",
+      "items": [
+        {
+          "name": "Chicken tikka",
+          "description": "Boneless chicken marinated in yogurt and spices, cooked in the tandoor.",
+          "price": 1399,
+          "prep": 15,
+          "station": "Tandoor",
+          "allergens": [
+            "milk"
+          ],
+          "tags": [
+            "halal",
+            "gluten_free",
+            "popular"
+          ],
+          "aliases": [
+            "chick tikka",
+            "tikka"
+          ],
+          "groups": [
+            "spice",
+            "rice"
+          ]
+        },
+        {
+          "name": "Tandoori chicken",
+          "description": "Half chicken on the bone, marinated and roasted in the tandoor.",
+          "price": 1499,
+          "prep": 20,
+          "station": "Tandoor",
+          "allergens": [
+            "milk"
+          ],
+          "tags": [
+            "halal",
+            "gluten_free"
+          ],
+          "aliases": [
+            "tandoori"
+          ],
+          "groups": [
+            "spice"
+          ]
+        },
+        {
+          "name": "Paneer tikka",
+          "description": "Cubes of paneer with peppers and onion, chargrilled.",
+          "price": 1299,
+          "prep": 15,
+          "station": "Tandoor",
+          "allergens": [
+            "milk"
+          ],
+          "tags": [
+            "vegetarian",
+            "gluten_free"
+          ],
+          "aliases": [
+            "paneer tika"
+          ],
+          "groups": [
+            "spice"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Curries",
+      "items": [
+        {
+          "name": "Tikka masala",
+          "description": "Creamy tomato curry. Choose your protein.",
+          "price": 1499,
+          "prep": 15,
+          "station": "Curry",
+          "allergens": [
+            "milk",
+            "tree_nuts"
+          ],
+          "tags": [
+            "popular",
+            "gluten_free"
+          ],
+          "aliases": [
+            "ctm",
+            "chicken tikka masala",
+            "masala",
+            "tikka masala curry"
+          ],
+          "groups": [
+            "protein",
+            "spice",
+            "rice"
+          ]
+        },
+        {
+          "name": "Butter chicken",
+          "description": "Tandoori chicken in a mild butter and tomato sauce.",
+          "price": 1549,
+          "prep": 15,
+          "station": "Curry",
+          "allergens": [
+            "milk",
+            "tree_nuts"
+          ],
+          "tags": [
+            "halal",
+            "gluten_free",
+            "popular"
+          ],
+          "aliases": [
+            "murgh makhani",
+            "makhani"
+          ],
+          "groups": [
+            "spice",
+            "rice"
+          ]
+        },
+        {
+          "name": "Korma",
+          "description": "Mild, creamy curry with cashew and coconut.",
+          "price": 1449,
+          "prep": 15,
+          "station": "Curry",
+          "allergens": [
+            "milk",
+            "tree_nuts"
+          ],
+          "tags": [
+            "gluten_free"
+          ],
+          "aliases": [
+            "kurma",
+            "quorma"
+          ],
+          "groups": [
+            "protein",
+            "rice"
+          ]
+        },
+        {
+          "name": "Vindaloo",
+          "description": "Fiery Goan curry with vinegar and potato.",
+          "price": 1449,
+          "prep": 15,
+          "station": "Curry",
+          "tags": [
+            "spicy",
+            "gluten_free"
+          ],
+          "aliases": [
+            "vindalu",
+            "vindaloo curry"
+          ],
+          "groups": [
+            "protein",
+            "rice"
+          ]
+        },
+        {
+          "name": "Lamb rogan josh",
+          "description": "Slow-cooked lamb in a Kashmiri chilli sauce.",
+          "price": 1699,
+          "prep": 15,
+          "station": "Curry",
+          "tags": [
+            "halal",
+            "gluten_free"
+          ],
+          "aliases": [
+            "rogan josh",
+            "rogan gosht"
+          ],
+          "groups": [
+            "spice",
+            "rice"
+          ]
+        },
+        {
+          "name": "Saag paneer",
+          "description": "Spinach with paneer, garlic and ginger.",
+          "price": 1349,
+          "prep": 12,
+          "station": "Curry",
+          "allergens": [
+            "milk"
+          ],
+          "tags": [
+            "vegetarian",
+            "gluten_free"
+          ],
+          "aliases": [
+            "palak paneer",
+            "sag paneer",
+            "spinach paneer"
+          ],
+          "groups": [
+            "spice",
+            "rice"
+          ]
+        },
+        {
+          "name": "Chana masala",
+          "description": "Chickpeas in an onion and tomato gravy.",
+          "price": 1199,
+          "prep": 10,
+          "station": "Curry",
+          "tags": [
+            "vegetarian",
+            "vegan",
+            "gluten_free"
+          ],
+          "aliases": [
+            "chole",
+            "chickpea curry",
+            "channa"
+          ],
+          "groups": [
+            "spice",
+            "rice"
+          ]
+        },
+        {
+          "name": "Dal tadka",
+          "description": "Yellow lentils tempered with cumin, garlic and chilli.",
+          "price": 1099,
+          "prep": 10,
+          "station": "Curry",
+          "tags": [
+            "vegetarian",
+            "vegan",
+            "gluten_free"
+          ],
+          "aliases": [
+            "dal",
+            "daal",
+            "dhal",
+            "tarka dal",
+            "lentils"
+          ],
+          "groups": [
+            "spice",
+            "rice"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Biryani",
+      "items": [
+        {
+          "name": "Hyderabadi biryani",
+          "description": "Dum-cooked basmati rice layered with spiced meat, with raita on the side.",
+          "price": 1699,
+          "prep": 20,
+          "station": "Curry",
+          "allergens": [
+            "milk"
+          ],
+          "tags": [
+            "popular"
+          ],
+          "aliases": [
+            "biryani",
+            "biriyani",
+            "dum biryani"
+          ],
+          "groups": [
+            "protein",
+            "spice",
+            "raita"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Breads",
+      "items": [
+        {
+          "name": "Plain naan",
+          "description": "Leavened bread from the tandoor.",
+          "price": 349,
+          "prep": 4,
+          "station": "Tandoor",
+          "allergens": [
+            "gluten",
+            "milk",
+            "eggs"
+          ],
+          "tags": [
+            "vegetarian"
+          ],
+          "aliases": [
+            "naan",
+            "nan",
+            "butter naan"
+          ],
+          "groups": [
+            "naan-extras"
+          ]
+        },
+        {
+          "name": "Garlic naan",
+          "description": "Naan with garlic and coriander.",
+          "price": 449,
+          "prep": 4,
+          "station": "Tandoor",
+          "allergens": [
+            "gluten",
+            "milk",
+            "eggs"
+          ],
+          "tags": [
+            "vegetarian",
+            "popular"
+          ],
+          "aliases": [
+            "garlic nan",
+            "garlic bread"
+          ],
+          "groups": [
+            "naan-extras"
+          ]
+        },
+        {
+          "name": "Peshwari naan",
+          "description": "Sweet naan with coconut, almond and raisins.",
+          "price": 499,
+          "prep": 4,
+          "station": "Tandoor",
+          "allergens": [
+            "gluten",
+            "milk",
+            "eggs",
+            "tree_nuts"
+          ],
+          "tags": [
+            "vegetarian"
+          ],
+          "aliases": [
+            "peshawari naan",
+            "sweet naan"
+          ]
+        },
+        {
+          "name": "Tandoori roti",
+          "description": "Whole wheat flatbread.",
+          "price": 299,
+          "prep": 4,
+          "station": "Tandoor",
+          "allergens": [
+            "gluten"
+          ],
+          "tags": [
+            "vegetarian",
+            "vegan"
+          ],
+          "aliases": [
+            "roti",
+            "chapati"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Rice and sides",
+      "items": [
+        {
+          "name": "Pilau rice",
+          "description": "Basmati rice with whole spices.",
+          "price": 449,
+          "prep": 2,
+          "station": "Curry",
+          "tags": [
+            "vegetarian",
+            "vegan",
+            "gluten_free"
+          ],
+          "aliases": [
+            "pilaf",
+            "pulao",
+            "pilau"
+          ]
+        },
+        {
+          "name": "Plain basmati rice",
+          "description": "Steamed basmati.",
+          "price": 399,
+          "prep": 2,
+          "station": "Curry",
+          "tags": [
+            "vegetarian",
+            "vegan",
+            "gluten_free"
+          ],
+          "aliases": [
+            "plain rice",
+            "white rice",
+            "steamed rice",
+            "rice"
+          ]
+        },
+        {
+          "name": "Cucumber raita",
+          "description": "Yogurt with cucumber and roasted cumin.",
+          "price": 349,
+          "prep": 1,
+          "station": "Counter",
+          "allergens": [
+            "milk"
+          ],
+          "tags": [
+            "vegetarian",
+            "gluten_free"
+          ],
+          "aliases": [
+            "raita",
+            "raitha"
+          ]
+        },
+        {
+          "name": "Poppadoms and chutneys",
+          "description": "Two poppadoms with mango chutney, mint sauce and onion salad.",
+          "price": 399,
+          "prep": 2,
+          "station": "Counter",
+          "allergens": [
+            "milk",
+            "mustard"
+          ],
+          "tags": [
+            "vegetarian"
+          ],
+          "aliases": [
+            "poppadoms",
+            "papad",
+            "papadum",
+            "pappadum"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Drinks",
+      "items": [
+        {
+          "name": "Mango lassi",
+          "description": "Yogurt and mango smoothie.",
+          "price": 449,
+          "prep": 2,
+          "station": "Counter",
+          "allergens": [
+            "milk"
+          ],
+          "tags": [
+            "vegetarian",
+            "gluten_free",
+            "popular"
+          ],
+          "aliases": [
+            "lassi",
+            "mango lassie"
+          ]
+        },
+        {
+          "name": "Masala chai",
+          "description": "Spiced milk tea.",
+          "price": 299,
+          "prep": 3,
+          "station": "Counter",
+          "allergens": [
+            "milk"
+          ],
+          "tags": [
+            "vegetarian",
+            "gluten_free"
+          ],
+          "aliases": [
+            "chai",
+            "tea",
+            "masala tea"
+          ]
+        },
+        {
+          "name": "Canned soda",
+          "description": "Coke, Diet Coke or Sprite.",
+          "price": 199,
+          "prep": 0,
+          "station": "Counter",
+          "tags": [
+            "vegan",
+            "gluten_free"
+          ],
+          "aliases": [
+            "soda",
+            "coke",
+            "pop",
+            "soft drink"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Desserts",
+      "items": [
+        {
+          "name": "Gulab jamun",
+          "description": "Two milk dumplings in cardamom syrup.",
+          "price": 449,
+          "prep": 2,
+          "station": "Counter",
+          "allergens": [
+            "milk",
+            "gluten"
+          ],
+          "tags": [
+            "vegetarian"
+          ],
+          "aliases": [
+            "gulab jamoon",
+            "jamun"
+          ]
+        },
+        {
+          "name": "Kulfi",
+          "description": "Pistachio kulfi on a stick.",
+          "price": 399,
+          "prep": 1,
+          "station": "Counter",
+          "allergens": [
+            "milk",
+            "tree_nuts"
+          ],
+          "tags": [
+            "vegetarian",
+            "gluten_free"
+          ],
+          "aliases": [
+            "kulfee",
+            "indian ice cream"
+          ]
+        }
+      ]
+    }
+  ]
+}

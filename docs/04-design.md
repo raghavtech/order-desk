@@ -29,6 +29,8 @@ flowchart TB
 ```
 
 - **One shop server.** It runs the app, the voice gateway and the LLM, as ResolveDesk does. Screens are browsers on the LAN, so the kitchen and counter keep working when the internet drops. Only telephony, SMS and payment links need the internet.
+
+> **Decided 2026-11-27 ([06 #7](06-open-questions.md)):** single shop for v1, built to become hosted multi-shop SaaS later. Every record carries `locationId`, and SQL stays Postgres-compatible.
 - **The app is the system of record** for the menu, orders and customers. A POS adapter can push orders out to an existing POS later.
 
 ## 2. Components
@@ -36,6 +38,8 @@ flowchart TB
 | Component | Responsibility | Built from |
 |---|---|---|
 | **Voice gateway** (Python) | Receive the call's audio stream. Detect speech start and end (VAD). Transcribe with Whisper. Synthesize replies with Kokoro or Piper, streamed back. Stop speaking when the caller barges in. Relay DTMF keypad digits. Holds no business logic. | ResolveDesk `voice/voice_service.py`, plus a telephony media-stream front end (new). |
+
+> **Decided 2026-11-27 ([06 #8](06-open-questions.md)):** v1 supports English, Hindi, Telugu, Tamil, Kannada and Spanish. The voice gateway needs STT and TTS models for each language (small.en and Kokoro cover only part of this) and language detection at the greeting. This row needs redesigning.
 | **Call service** | One state machine per call (§4). Calls the order agent for each turn. Decides on handoff. Writes the interaction record. | ResolveDesk `call/CallService`, `CallSession`, `VoiceClient`, with a new state machine. |
 | **Order agent** | Turns each caller utterance plus the current cart into a structured **action** (add item, set modifier, remove, ask, confirm, question, handoff…). Reads only the menu, FAQ and the caller's history. | New. It follows ResolveDesk's agent pattern: grounded prompt, structured JSON output, policy gate, trace. |
 | **Cart validator** | Applies actions to the cart deterministically. Checks required modifiers, min/max, availability and allergens. Prices everything and computes tax. Produces the list of what is still missing. | New, pure code, fully unit-tested. |
@@ -75,6 +79,8 @@ erDiagram
 Names and prices are **copied onto the order** when it is placed, so later menu edits never change past orders.
 
 **Storage (proposed): SQLite**, a single file in the data folder. ResolveDesk keeps records as JSON files. Orders are different: they are written concurrently by several calls and screens, need queries by state and time for the board, and drive reports. SQLite gives transactions and indexes, with zero setup and backup by copying one file. The repository layer is kept narrow, so moving to PostgreSQL for a hosted, multi-shop version stays straightforward.
+
+> **Decided 2026-11-27 ([06 #11](06-open-questions.md)):** SQLite, with Postgres-compatible SQL and Flyway migrations.
 
 ## 4. The phone call
 
@@ -127,6 +133,14 @@ sequenceDiagram
 
 ### How the agent understands the order
 
+> **Built 2026-11-28, and changed from the plan below after measuring.** On this machine (M3 Pro), llama3.2 3B generates about 50 tokens/s (4-bit) and qwen2.5 14B about 15. A JSON reply listing cart changes is 25 to 100 tokens, so the LLM alone would take 0.5 to 7 s per turn, against a budget of about 1 s to first audio. So understanding is now **parser first, LLM as fallback**:
+>
+> 1. A **menu parser** built from the menu's names, aliases and choices (with number words, plurals, near-misses from speech recognition, "make that two", "no lassi", "swap X for Y", "one hot and one mild", and the line just asked about) handles each utterance in 1 to 2 ms.
+> 2. Only when it can't account for meaningful words is the **LLM** asked, with the menu in short ids. Its additions must be things the caller named (a word of the item's or choice's name), since a small model sometimes adds real menu items nobody asked for. Its reading is merged with the parser's, so an item it dropped isn't lost.
+> 3. Both go through the same **cart validator**, and code decides every reply.
+>
+> **Evaluation** (30 scripted English calls, `resources/eval/calls-en.json`): parser alone, 97 % of calls end with exactly the right order; with llama3.2:3b as fallback, 97 to 100 % across runs, with the model needed on 2 to 3 of about 205 turns (about 0.5 to 3 s each). qwen2.5:14b was no more accurate and was slower. Candidate retrieval (step 1 below) isn't needed at the sample menu's size, since the whole menu fits in a cached prompt prefix. It will matter for menus of hundreds of items.
+
 The LLM is never trusted with the menu or prices. Its job is narrow:
 
 1. **Candidate retrieval.** Before the LLM call, the utterance is matched against the menu index: item and modifier names, aliases and descriptions, via BM25 plus embeddings with RRF, as in ResolveDesk. Only the top candidates (about 15 items with their modifier groups) go into the prompt. This keeps prompts short and fast, and handles large menus.
@@ -141,6 +155,8 @@ The LLM is never trusted with the menu or prices. Its job is narrow:
 5. **Confidence and repair.** Low ASR confidence, low agent confidence, or an empty action list leads to "Sorry, was that …?" using the top candidate. Two failures in a row go to handoff.
 
 This is ResolveDesk's **"LLM proposes, code decides"** pattern (its policy gate), applied to carts.
+
+> **Measured 2026-11-28** over a simulated phone line with real speech (8 kHz μ-law, real time): end of speech is detected after 550 ms of silence, and Whisper takes about 0.35 s on a short utterance. Fixed phrases are synthesised ahead of time, so they start **0.7 to 0.8 s** after the caller stops. Replies made for the moment start in **about 2 to 2.3 s**, most of it Kokoro making the first sentence. Next steps if pilots find it slow: a short cached acknowledgement ("Okay.") played while the reply is made, and splitting the first sentence shorter.
 
 ### Read-back
 
@@ -164,6 +180,8 @@ Read back every line with its modifiers, then the allergy note, then the total a
 | **Total to first audio** | **≈ 1.1 s**. The target is under 1.0 s; see the note below. |
 
 **Note:** the 3B local model used in ResolveDesk is fast enough, but it may be weak at multi-item extraction. The [eval suite](#9-evaluation) decides between a larger local model, a hosted model for the action call only, or a fine-tuned small model. A filler phrase ("Okay…") covers longer turns.
+
+> **Decided 2026-11-27 ([06 #4, #8](06-open-questions.md)):** start local and escalate on evals (3B → local 8B → hosted for the action call only). With six languages, the Whisper small.en row and the 3B assumption no longer hold. Re-measure this budget with the per-language STT, TTS and LLM choices. Retrieval also needs menu aliases in each language and script.
 
 ## 5. Order lifecycle
 
@@ -261,11 +279,18 @@ This reuses ResolveDesk's approach: an eval page, saved runs, and a comparison b
 - **Gates:** a prompt or model change ships only if cart accuracy doesn't drop.
 - **Real calls:** a sample of real calls is reviewed weekly in the interaction records, and failures become new eval cases.
 
+> **Decided 2026-11-27 ([06 #8](06-open-questions.md)):** scripted calls and the 95 % gate apply per language, including mixed speech such as Hinglish.
+
 ## 10. Security and privacy
 
 - Staff sign in with roles: owner, receptionist, kitchen. Kitchen devices are paired once and keep a long-lived device session. Auth and sessions come from ResolveDesk.
 - The Twilio webhook signature is verified, and the media-stream WebSocket requires a per-call token.
-- Recording is off by default. When on, the greeting announces it. Retention is configurable, and customers can be erased.
+- Recording is **on**, and the greeting announces it (decided 2026-11-27, [06 #9](06-open-questions.md)). Recording settings, which only the owner can change:
+  - recording on or off (default on);
+  - audio retention (default **7 days**); a nightly job deletes older audio files and clears the call's `recording ref`, and the transcript follows its own retention;
+  - storage folder (default the data folder on the shop server; audio never leaves the machine);
+  - roles allowed to play audio back (default owner only). Playback goes through the app with a role check, never a direct file URL, and each playback is logged.
+- Customers can be erased, including their recordings. Still open: how a caller opts out of recording.
 - No card data is ever handled. Payment is by link only.
 - The shop server is not exposed to the internet, except the telephony endpoint, which sits behind a tunnel or reverse proxy with only that path open.
 
@@ -273,8 +298,8 @@ This reuses ResolveDesk's approach: an eval page, saved runs, and a comparison b
 
 | Phase | Scope | Proves |
 |---|---|---|
-| **0. Skeleton** | Repo, Spring Boot + Angular shell copied from ResolveDesk; auth, settings, SQLite. | Build and run. |
-| **1. Menu + orders + KDS + console** | Menu editor, counter order entry, order states, KDS, order board, 86, quote and capacity. No AI yet. | Usable as a plain order system. |
-| **2. Voice assistant in the browser** | Call service, order agent, cart validator, read-back, status lookup, handoff to the console; browser test line; eval suite. | Cart accuracy ≥ 95 % on evals. |
-| **3. Real phone line** | Twilio media streams, concurrency, barge-in, ring-through fallback, SMS confirm and ready. | A pilot shop takes real calls. |
+| **0. Skeleton** ✅ 2026-11-27 | Repo, Spring Boot + Angular shell copied from ResolveDesk; auth, settings, SQLite. | Build and run. |
+| **1. Menu + orders + KDS + console** ✅ 2026-11-28 (without the ready SMS and callback tasks, which need phases 2 and 3) | Menu editor, counter order entry, order states, KDS, order board, 86, quote and capacity. No AI yet. | Usable as a plain order system. |
+| **2. Voice assistant in the browser** ✅ English, 2026-11-28 (the other five languages are still to do) | Call service, order agent, cart validator, read-back, status lookup, handoff to the console; browser test line; eval suite. | Cart accuracy ≥ 95 % on evals. |
+| **3. Real phone line** ✅ 2026-11-28, tested against a simulated Twilio (signed webhooks, media stream, real speech); not yet on a real Twilio number | Twilio media streams, concurrency, barge-in, ring-through fallback, SMS confirm and ready. | A pilot shop takes real calls. |
 | **4. Polish** | Returning customers, upsell, payment links, menu import from PDF, insight reports, printing. | Pilot metrics hit [targets](01-problem-statement.md#success-measures). |

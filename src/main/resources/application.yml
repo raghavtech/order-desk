@@ -1,0 +1,29 @@
+server:
+  # Only this machine by default. The start script opens it to the shop's network with ORDERDESK_LAN=1, so the
+  # kitchen display and counter screens can reach it.
+  address: 127.0.0.1
+  port: 8585
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,application/javascript,application/json
+
+spring:
+  application:
+    name: orderdesk
+  flyway:
+    locations: classpath:db/migration
+  mvc:
+    async:
+      # The live event stream stays open; it must not time out.
+      request-timeout: -1
+  threads:
+    virtual:
+      enabled: false
+
+orderdesk:
+  data-dir: ${user.home}/.orderdesk
+  allowed-hosts: localhost,127.0.0.1,[::1]
+
+logging:
+  level:
+    root: INFO

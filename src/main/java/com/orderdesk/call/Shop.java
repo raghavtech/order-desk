@@ -1,0 +1,45 @@
+package com.orderdesk.call;
+
+import com.orderdesk.order.Cart;
+import com.orderdesk.order.Order;
+import com.orderdesk.order.Quote;
+
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * What a conversation needs from the shop. The live line uses the real menu, orders and kitchen; the evaluation uses
+ * the sample menu and places nothing.
+ */
+public interface Shop {
+    Lexicon lexicon();
+
+    String name();
+
+    String address();
+
+    boolean recording();
+
+    ZoneId zone();
+
+    long now();
+
+    Cart.Priced price(List<Cart.Line> lines, String allergyNote, Long requestedAt);
+
+    Quote quote(List<Cart.PricedLine> lines, Long requestedAt);
+
+    Order place(Conversation c);
+
+    /** Today's orders for this phone number, newest first. */
+    List<Order> ordersFor(String phone);
+
+    Optional<Order> orderNumber(int number);
+
+    Optional<String> customerName(String phone);
+
+    /** The language model's reading of an utterance, or empty when the model is off or fails. */
+    Optional<OrderAgent.Understood> askModel(Conversation c, String said);
+
+    String money(long cents);
+}

@@ -11,7 +11,155 @@ In a small shop, one person at the front answers the phone, writes down orders, 
 
 It runs on one machine in the shop (local speech recognition, speech synthesis and LLM), so the kitchen keeps working without internet and running costs are just the phone line and SMS.
 
-**Status:** design. No code yet.
+**Status:** phases 0 to 3 are built, in English. Order Desk is an order system, and its phone assistant answers a real Twilio number, or a browser test line. It takes orders, rings the desk phone for a person, records calls and texts customers when their order is ready. Next: the other five languages. See the [delivery plan](docs/04-design.md#11-delivery-plan).
+
+## Run it
+
+Needs Java 17+, Maven and Node. The phone assistant also needs [Ollama](https://ollama.com) with `llama3.2:3b`, and for voice, Python 3, ffmpeg and the voice service.
+
+```sh
+mvn -q package               # builds the Angular app and the jar, and runs the tests
+./orderdesk.sh start         # http://localhost:8585, plus the voice service on 127.0.0.1:8587 if it's installed
+```
+
+Voice service, once:
+
+```sh
+python3 -m venv voice/.venv && voice/.venv/bin/pip install -r voice/requirements.txt
+# Kokoro voices: kokoro-v1.0.onnx and voices-v1.0.bin into voice/models/kokoro/
+#   (https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0). Whisper downloads itself.
+ollama pull llama3.2:3b
+```
+
+On first run, open http://localhost:8585 **on the server itself** to name the shop and create the owner account. Setup refuses requests from other machines, so nobody else on the network can claim the owner account first.
+
+`orderdesk.sh` takes `start`, `stop`, `restart`, `status` and `logs [-f] [lines]`. Environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ORDERDESK_PORT` | `8585` | Port to listen on. |
+| `ORDERDESK_DATA_DIR` | `~/.orderdesk` | The database (`orderdesk.db`), recordings and logs. Back up by copying this folder while the app is stopped. |
+| `ORDERDESK_LAN` | `0` | `1` opens the server to the shop's network so kitchen and counter screens can reach it. The script prints the addresses to use. |
+| `JAVA_OPTS` | | Extra JVM options. |
+
+### The phone line (Twilio)
+
+1. Buy a number in [Twilio](https://www.twilio.com). Note the account SID and auth token.
+2. Make the server reachable from the internet at an https address, for Twilio only. For example, a Cloudflare Tunnel or ngrok pointing at `http://localhost:8585`. Order Desk answers only `/twilio/…` on that address; everything else stays local.
+3. In Order Desk, **Settings → Phone line**: turn it on, and fill in the number, SID, auth token, the public address and the desk phone.
+4. In the Twilio console, set the number's **A call comes in** webhook to `https://<public address>/twilio/voice`, and **A message comes in** to `https://<public address>/twilio/sms` (both HTTP POST). Settings shows both addresses.
+
+Try the assistant on the **Test line** first. Calls ring straight through to the desk phone whenever the assistant can't take them: when it's turned off, the voice service is down, or it's already on the set number of calls.
+
+For frontend work, `cd frontend && npm start` serves the app on port 4200 with the API proxied to 8585.
+
+## What works now
+
+- **First-run setup:** name the shop and create the owner account.
+- **Sign-in** with a personal account. Roles: **owner** (everything), **receptionist** (orders and calls) and **kitchen** (a kitchen screen). Staff sessions end after 12 hours without use. A kitchen screen stays signed in for 90 days, and through server restarts, because sessions are stored in the database. Five wrong passwords in a row pause sign-in for that username for a minute.
+- **Staff** (owner): add accounts, change name and role, set a new password, deactivate and reactivate. Deactivating someone or changing their role signs them out at once. The shop always keeps at least one active owner.
+- **Settings** (owner): shop details, languages (English, Hindi, Telugu, Tamil, Kannada, Spanish), call recording (on; audio kept 7 days on this server; owner-only playback; transcripts kept 30 days) and the local AI models.
+- **System** (owner): server and Ollama status, missing models, and an audit log of sign-ins, staff changes and settings changes (with what changed).
+- **Menu** (owner edits; receptionists 86 items): categories, items with price, prep time, station, allergens, tags, other names callers use, and serving hours; choices such as spice level or protein, required or optional, with prices and allergens. Deleting archives, so past orders keep their items. **Load the sample menu** fills an empty shop with an Indian takeaway menu (29 items).
+- **Order entry** (owner, receptionist): tap items; items with a required choice open a picker. The server prices the cart from the menu and quotes a pickup time on every change. Allergies the customer mentions are checked against every line ("Chicken tikka contains milk / dairy."). A phone number fills in a returning customer's name. Pick up as soon as possible, or later today.
+- **Pickup times**: the day is cut into 15-minute slots, each holding a set amount of kitchen work (Settings → Kitchen). An order's lead time is its longest item plus packing time, and its work is the sum of prep time × quantity. "As soon as possible" takes the first slot with room. A requested time takes its slot, or the next free one, with a message such as "7:00 PM is full. The nearest is 7:15 PM." Later orders wait as *scheduled* and go to the kitchen at pickup time minus lead time.
+- **Order board** (owner, receptionist): New, In progress, Ready and Done columns, live. Search by name, number or phone. An order's panel shows its lines, allergy warnings and history (who did what, when), with actions: start, ready, picked up, paid, back to the kitchen, not collected, change, and cancel (a reason is required once the kitchen has started). Out-of-stock items are listed with "back in stock".
+- **Kitchen display** (everyone; kitchen accounts land on it): full-screen tickets in due-time order, with a countdown that turns amber 3 minutes before pickup and red when late. Allergies appear as a red banner, and spicy choices in red. A ticket changed after the kitchen started shows **CHANGED**. New and changed tickets flash and chime (tap once to allow sound). START and READY buttons, recall for recently finished tickets, and a station filter that each screen remembers.
+- **Order numbers** are 3 digits, start at 101 each day, and are easy to say on the phone.
+- **Live updates**: every screen listens to one event stream and reloads what changed. It reconnects on its own after a network drop.
+- **Phone assistant** (English so far): greets with the shop's name and says the call is recorded or transcribed. It takes the order, asks for missing choices ("Which spice level would you like for the tikka masala?"), handles corrections ("make that three", "drop the lassi", "swap the lassi for a chai"), and answers menu questions from the menu itself (price, allergens, vegetarian, spice). It also gets the caller's name, confirms their number, asks about allergies, agrees a pickup time, reads the order back with the total and the quoted time, and places it only after a yes. It looks up the status of an earlier order, and hands off to a person when asked, or after two turns it didn't understand.
+  - **How it understands**: a menu parser built from the menu's names, the other names callers use, and the choices handles most of what callers say in a millisecond or two. Only when it can't account for the words is the local language model asked (about 1 turn in 50 in the evaluation). The model may only change the cart through menu ids, its additions must be things the caller actually named, and the cart validator checks everything. Prices, times and order numbers always come from data, never from the model.
+- **Test line** (owner, receptionist): call the shop from the browser, by voice (local speech recognition and speech, nothing leaves the machine) or by typing, as if from a given number. Shows what the assistant understood, and how, turn by turn.
+- **Live calls and callbacks** on the order board: each call with what the caller just said and the cart so far. A call handed to a person flashes; **Pick up** opens order entry with the caller's cart and details. If nobody picks up in time (Settings → Phone assistant), the caller is promised a callback, which shows on the board until marked done.
+- **Calls** (owner): every call with its transcript and how each turn was understood. Transcripts are deleted after the period in Settings.
+- **Evaluation** (owner): 30 scripted calls against the sample menu, run with the menu parser alone or with a fallback model. It reports exact-order accuracy (the target is 95 %), line accuracy, how each call ended, and model time.
+- Light, dark and system themes.
+
+- **Phone line** (Twilio): the assistant answers calls to the shop's number, using the same conversation as the test line, over Twilio's media stream. Order Desk itself detects when the caller starts and stops speaking, and a caller can talk over the assistant to interrupt it. Speech recognition and speech run locally, and the fixed phrases are made ahead of time. A call handed to a person rings the **desk phone**, while the board flashes with the transcript and cart. If nobody answers, Twilio tells the caller they'll get a callback, which goes on the board. Every webhook must carry Twilio's signature, and each audio stream needs a one-time token.
+- **Call recording**: both sides of each phone call (caller left, assistant right) are kept as a WAV on this server for the period in Settings (7 days by default), then deleted overnight. Recordings play on the call's page for the roles allowed in Settings (the owner always), and each playback goes in the audit log.
+- **Texts**: when the kitchen marks an order ready, the customer gets "Hi Sam, your order #101 from Spice Route is ready for pickup. Reply STOP to stop texts." The order shows it was texted. Replying STOP stops texts to that number, and START turns them back on.
+
+**Measured on an M3 Pro**, over a simulated phone line with real speech: fixed phrases ("What name should I put the order under?") start 0.7 to 0.8 s after the caller stops; replies made for the moment (repeating the order, the read-back) start in about 2 to 2.3 s, mostly speech synthesis.
+
+Not yet: the other five languages, listening in on a live call from the board, and a way for a caller to ask not to be recorded.
+
+## API
+
+All responses are JSON. Errors are `{"error": "message"}`. Sessions use the `OD_SESSION` cookie, which is HttpOnly and SameSite=Strict. Requests from another origin are refused.
+
+| Method and path | Who | What |
+|---|---|---|
+| `GET /api/status` | anyone | `{ok, setupRequired}`. Used by the start script. |
+| `GET /api/setup` | anyone | `{required, fromServer}` |
+| `POST /api/setup` | the server itself, before setup | `{shopName, ownerName, username, password}`. Creates the shop and owner, and signs in. |
+| `POST /api/auth/login` | anyone | `{username, password}`. Returns the signed-in person (below). |
+| `POST /api/auth/logout` | signed in | Ends this session. |
+| `GET /api/auth/me` | signed in | `{staff, shop, owner, canPlayRecordings}` |
+| `POST /api/me/password` | signed in | `{current, next}`. Ends your other sessions. |
+| `GET /api/staff` | owner | All staff accounts. |
+| `POST /api/staff` | owner | `{username, name, role, password}` |
+| `PUT /api/staff/{id}` | owner | `{name, role, active}` |
+| `POST /api/staff/{id}/password` | owner | `{password}`. Signs them out everywhere. |
+| `GET /api/settings` | owner | The shop's settings. |
+| `PUT /api/settings` | owner | Replaces the settings. Validated: a real time zone and currency, supported languages, the owner always in playback roles, an absolute recordings folder. |
+| `GET /api/settings/defaults` | owner | Default settings. |
+| `GET /api/settings/info` | owner | Supported languages, and the recordings and data folders in use. |
+| `GET /api/system` | owner | Version, data folder, Ollama status and missing models. |
+| `GET /api/audit?limit=100` | owner | Recent audit events, newest first. |
+
+| `GET /api/events` | signed in | Server-sent events: `order` `{id, number, state, action}` and `menu` `{action}`. |
+| `GET /api/menu` | signed in | The whole menu: stations, categories, items and choices (`groups`). |
+| `GET /api/menu/vocabulary` | signed in | Allergens and tags an item can have. |
+| `POST /api/menu/sample` | owner | Loads the sample Indian-takeaway menu into an empty menu. |
+| `POST`, `PUT /{id}`, `DELETE /{id}` on `/api/menu/stations`, `/api/menu/categories`, `/api/menu/items`, `/api/menu/groups` | owner | Create, change and delete (archive). Items: `{categoryId, name, description, priceCents, prepMinutes, stationId, allergens, tags, aliases, available, availableFrom, availableUntil, groupIds}`. Groups: `{name, minChoices, maxChoices, modifiers: [{id?, name, priceDeltaCents, allergens, aliases, available}]}`. |
+| `POST /api/menu/items/{id}/available`, `POST /api/menu/modifiers/{id}/available` | owner, receptionist | `{available}`: 86 an item or choice, or put it back. |
+| `GET /api/orders` | signed in | Today's orders, plus earlier ones still open or waiting for pickup. |
+| `GET /api/orders/kitchen` | signed in | Open orders, and orders made ready in the last hour (for recall). |
+| `GET /api/orders/{id}`, `GET /api/orders/{id}/history` | signed in | One order, and its history. |
+| `GET /api/orders/search?q=` | owner, receptionist | By today's number (`214` or `#214`) or by phone. |
+| `POST /api/orders/check[?editing={id}]` | owner, receptionist | Prices a draft and quotes a pickup time without placing it: `{priced: {lines, problems, warnings, subtotalCents, taxCents, totalCents}, quote}`. |
+| `POST /api/orders` | owner, receptionist | Places a draft: `{lines: [{itemId, qty, modifierIds, note}], customerName, phone, allergyNote, notes, requestedAt, channel}`. A cart that can't be placed returns 400 with `problems`, each with its line, a code such as `MISSING_CHOICE` or `ITEM_UNAVAILABLE`, and a message. |
+| `PUT /api/orders/{id}` | owner, receptionist | Changes an open order. The pickup time is kept unless the requested time changed. |
+| `POST /api/orders/{id}/actions` | signed in | `{action, reason?}` with `START`, `READY`, `RECALL`, `PICKED_UP`, `NO_SHOW`, `CANCEL`, `PAID` or `UNPAID`. Kitchen accounts can only start, ready and recall. Returns 409 if someone else moved the order first. |
+| `GET /api/customers/lookup?phone=` | owner, receptionist | The customer with this number, or 204. |
+| `GET /api/calls/voice` | owner, receptionist | `{available}`: whether the voice service answers. |
+| `POST /api/calls` | owner, receptionist | `{callerPhone}`: starts a test-line call. Returns the call: `{id, stage, ended, cart, totalCents, turns: [{seq, speaker, text, path, trace, millis}], handoffReason, orderNumber, …}`. |
+| `POST /api/calls/{id}/say` | owner, receptionist | `{text}`: what the caller said, typed. |
+| `POST /api/calls/{id}/audio` | owner, receptionist | Recorded audio (WAV): transcribed on this machine, then handled like typed words. `{heard, millis, call}`. |
+| `GET /api/calls/{id}/turns/{seq}/parts`, `GET …/speech?part=n` | owner, receptionist | An assistant turn spoken, sentence by sentence (WAV). |
+| `GET /api/calls/live` | owner, receptionist | Calls in progress, handed-off calls first. |
+| `POST /api/calls/{id}/take-over` | owner, receptionist | Stops the assistant and returns `{call, draft}`: the cart and caller as an order draft. |
+| `GET /api/calls/{id}/draft`, `POST /api/calls/{id}/hang-up` | owner, receptionist | The call's cart as a draft; end the call. |
+| `GET /api/callbacks`, `POST /api/callbacks/{id}/done` | owner, receptionist | Callbacks owed to callers nobody could take. |
+| `GET /api/call-records`, `GET /api/call-records/{id}` | owner | Calls, and one call with its transcript. |
+| `GET /api/call-records/{id}/recording` | roles allowed in Settings | The call's recording (stereo WAV). Logged. |
+| `POST /twilio/voice` | Twilio (signed) | Incoming call: TwiML that connects the media stream, or rings the desk phone. |
+| `WS /twilio/media` | Twilio (one-time token) | The call's audio, both ways. |
+| `POST /twilio/dial-done?call=` | Twilio (signed) | Whether the desk phone answered a handed-off call. |
+| `POST /twilio/sms` | Twilio (signed) | Texts to the shop's number: STOP and START. |
+| `POST /api/eval/runs`, `GET /api/eval/runs` | owner | `{model}` (blank for the parser alone): runs the scripted calls in the background; lists the last ten reports. |
+
+Any API path not listed is owner-only, so a new endpoint stays closed until it's opened on purpose.
+
+## Code
+
+- `src/main/java/com/orderdesk/`
+  - `db/`: the SQLite data source, ids, locations and the audit log;
+  - `staff/`: accounts, roles and password hashing (PBKDF2-SHA256, 310,000 iterations);
+  - `auth/`: sessions and the filter that checks each request's role;
+  - `config/`: settings and supported languages;
+  - `menu/`: the menu, allergens and the sample menu (`resources/menu/sample-indian-takeaway.json`);
+  - `order/`: the cart validator (prices and checks every cart; the phone assistant will use it too), pickup quotes, orders, customers and the scheduler that fires later orders;
+  - `events/`: the live event stream;
+  - `call/`: the phone assistant: `Dialogue` (the conversation, step by step), `OrderParser` and `Lexicon` (understanding from the menu's words), `OrderAgent` (the language-model fallback), `CartEdit`, `Phrases` (everything it says, kept apart for translation), `CallService` (live calls, handoff, callbacks) and `VoiceClient`;
+  - `phone/`: the Twilio line: webhooks (`TwilioController`), media streams (`MediaStreams`, `PhoneSession`, `Listener` for speech detection, `Recorder`), μ-law audio (`Audio`), signatures, the REST client and texts (`SmsService`);
+  - `eval/`: the scripted calls (`resources/eval/calls-en.json`) and their scoring. `mvn test` runs them with the parser alone; `mvn test -DskipFrontend -Dtest=CallModelEvalTest -Deval.model=llama3.2:3b` runs them with a model.
+  - `web/`: controllers and the host and origin checks;
+  - `system/`: the Ollama check.
+- `src/main/resources/db/migration/`: Flyway migrations. They use SQL that also runs on PostgreSQL, so a hosted version can swap the driver.
+- `frontend/`: the Angular app (standalone components and signals).
+- `voice/`: the local voice service (Python): Whisper speech recognition and Kokoro speech, copied from ResolveDesk. `voice/voice.sh start|stop|status`.
+- `orderdesk.sh`: start, stop, status and logs, for the app and the voice service.
 
 ## Documents
 

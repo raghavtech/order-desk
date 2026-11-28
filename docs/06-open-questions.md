@@ -1,17 +1,24 @@
 # 6. Open questions
 
-Decisions to make before or during phase 1. Each has a recommendation; change it here when decided, and record the decision and date.
+Decisions to make before or during phase 1. When one is decided, record the decision and the date here. All eleven below were decided on 2026-11-27.
 
-| # | Question | Options | Recommendation |
+| # | Question | Options considered | Decision (2026-11-27) |
 |---|---|---|---|
 | 1 | **Standalone or POS add-on?** Is Order Desk the shop's order system, or does it feed an existing POS (Square, Toast, Clover)? | Standalone · add-on only · both | **Standalone first**, with an `OrderSink` adapter later. Many small shops have no POS or a basic one, and standalone lets us own the KDS experience. |
-| 2 | **Who is the first pilot?** Cuisine and menu size decide the hard parts (modifiers, names, accents). | An Indian takeaway · pizza · café · grocery/deli | Pick one real shop and build its menu first. |
-| 3 | **"Managing the customer in the restaurant"**: what does it cover beyond counter orders and pickup handover? | Walk-in waitlist with SMS "table ready" · dine-in tickets to the KDS · table management | Counter orders and pickup only for v1. Add a **waitlist** later if pilots ask. |
-| 4 | **Local or hosted LLM for order understanding?** | Local llama3.2 3B · larger local model (8B) · hosted model for the action call | Start local, measure with evals, and switch only the action call if accuracy is under 95 %. |
-| 5 | **Telephony provider and number.** | Twilio media streams · Vonage · SIP trunk (Telnyx) | **Twilio**: best documented, and per-minute cost is fine for a pilot. |
-| 6 | **Payments.** | Pay at pickup only · payment links (Stripe / Square) · card terminal integration | Pay at pickup in v1. Payment links in phase 4. |
-| 7 | **Single shop or multi-tenant SaaS?** | Self-hosted single shop · hosted multi-shop | Single shop, self-hosted (like ResolveDesk), with `locationId` on records so hosting later is possible. |
-| 8 | **Languages.** | English · English + Spanish · per shop | English first. Design prompts and templates for translation. |
-| 9 | **Call recording.** | Off · on with announcement | Off by default. Transcripts are kept regardless, for interaction records. |
-| 10 | **Product name.** | Order Desk (working name) · … | Keep "Order Desk" until branding matters. |
-| 11 | **Storage.** | SQLite · PostgreSQL · JSON files like ResolveDesk | **SQLite** (see design §3). |
+| 2 | **Who is the first pilot?** Cuisine and menu size decide the hard parts (modifiers, names, accents). | An Indian takeaway · pizza · café · grocery/deli | **An Indian takeaway.** It tests the riskiest part first: recognising dish names (paneer tikka, gobi manchurian) and accents. Pizza-style modifiers are handled by deterministic validator code, so they carry less risk. |
+| 3 | **"Managing the customer in the restaurant"**: what does it cover beyond counter orders and pickup handover? | Walk-in waitlist with SMS "table ready" · dine-in tickets to the KDS · table management | **Counter orders and pickup only for v1.** Add a waitlist later if pilots ask. |
+| 4 | **Local or hosted LLM for order understanding?** | Local llama3.2 3B · larger local model (8B) · hosted model for the action call | **Start local and escalate on evals.** Try 3B first. If cart accuracy is under 95 %, try a local 8B model, and switch only the action call to a hosted model if that still falls short. Because of #8, evals must cover every language, and Telugu, Tamil, Kannada and mixed Hindi-English are the likeliest to force escalation. |
+| 5 | **Telephony provider and number.** | Twilio media streams · Vonage · SIP trunk (Telnyx) | **Twilio**: best documented, and per-minute cost is fine for a pilot. The browser test line covers phases 1–2. |
+| 6 | **Payments.** | Pay at pickup only · payment links (Stripe / Square) · card terminal integration | **Pay at pickup in v1. Payment links in phase 4.** No card data is ever handled. |
+| 7 | **Single shop or multi-tenant SaaS?** | Self-hosted single shop · hosted multi-shop | **Single shop, self-hosted for v1, built to become hosted SaaS later.** Every record carries `locationId`, and SQL stays Postgres-compatible (see #11), so moving to hosted is a migration, not a rewrite. The kitchen and counter keep working without internet. |
+| 8 | **Languages.** | English · English + Spanish · per shop | **English, Hindi, Telugu, Tamil, Kannada and Spanish, all in v1.** Consequences: a speech-recognition and TTS model for each language (small.en and Kokoro are not enough; Telugu, Tamil and Kannada probably need Indic models such as AI4Bharat IndicConformer and Indic Parler-TTS); the caller's language detected at the greeting, with mixed speech such as Hinglish handled; prompts, templates, SMS and menu aliases translated; eval sets in every language. See [design §4](04-design.md#4-the-phone-call). |
+| 9 | **Call recording.** | Off · on with announcement | **On, announced at the start of every call.** Transcripts are kept too. Defaults (decided 2026-11-27): audio is kept **1 week**, stored **locally** on the shop server, and **only the owner** (the shop's admin) can play it back. The owner can change all of these in settings: recording on or off, retention period, storage folder and which roles can play audio back. Still open: opting out on request. |
+| 10 | **Product name.** | Order Desk (working name) · … | **Keep "Order Desk"** until branding matters. |
+| 11 | **Storage.** | SQLite · PostgreSQL · JSON files like ResolveDesk | **SQLite**, with SQL kept Postgres-compatible and Flyway migrations, so the hosted version (#7) can swap the driver (see design §3). |
+
+## Follow-ups from these decisions
+
+- **Recording opt-out (#9):** decide how a caller opts out of recording (for example "say 'no recording'" or press a key) before phase 3 (real phone line).
+- **Language models (#8):** choose the STT and TTS model per language and measure the latency budget with them. English is done (Whisper small.en, Kokoro). Hindi, Telugu, Tamil, Kannada and Spanish need a multilingual Whisper (or Indic) model, voices for each, translated phrases (`call/Phrases.java`), number and filler words for the parser (`call/Words.java`), menu aliases in each language, and eval calls in each.
+- **LLM (#4), measured 2026-11-28:** with the parser handling most turns, llama3.2:3b (4-bit) as the fallback scores 97 to 100 % on the English evals, which passes the 95 % gate without escalating. It's now the default. Re-measure per language: the parser covers less in languages it has no word lists for, so the model will be asked more often.
+- **Design doc updates:** [04-design.md](04-design.md) §1, §2, §4, §9 and §10 carry notes where these decisions change the design.

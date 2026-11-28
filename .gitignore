@@ -1,10 +1,16 @@
 .DS_Store
 .vscode/
 .idea/
+*.iml
 node_modules/
 target/
+frontend/node/
 frontend/dist/
+frontend/.angular/
 *.log
 *.pid
 __pycache__/
 .venv/
+voice/models/
+voice/voice.log
+voice/voice.pid

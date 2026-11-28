@@ -1,0 +1,559 @@
+[
+  {
+    "id": "simple-two-items",
+    "turns": [
+      "Hi, can I get two chicken tikka, hot, and a garlic naan",
+      "that's all",
+      "Sam",
+      "yes",
+      "no",
+      "as soon as possible",
+      "yes",
+      "no thanks"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "2× Chicken tikka (Hot)",
+        "1× Garlic naan"
+      ],
+      "name": "Sam"
+    }
+  },
+  {
+    "id": "split-spice",
+    "turns": [
+      "two chicken tikka, one hot and one mild please",
+      "that's it",
+      "Leo",
+      "yeah",
+      "nope",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Chicken tikka (Hot)",
+        "1× Chicken tikka (Mild)"
+      ]
+    }
+  },
+  {
+    "id": "ctm-with-choices",
+    "turns": [
+      "I'd like a CTM with lamb, extra hot, with pilau rice",
+      "and two plain naan",
+      "nothing else",
+      "Priya",
+      "yes",
+      "no allergies",
+      "now please",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Tikka masala (Lamb, Extra hot, Pilau rice)",
+        "2× Plain naan"
+      ]
+    }
+  },
+  {
+    "id": "answers-choice-questions",
+    "turns": [
+      "a korma and a butter chicken",
+      "chicken",
+      "mild",
+      "that's everything",
+      "Omar",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Korma (Chicken)",
+        "1× Butter chicken (Mild)"
+      ]
+    }
+  },
+  {
+    "id": "biryani-full",
+    "turns": [
+      "can I get the hyderabadi biryani with chicken, medium, and raita",
+      "that's all",
+      "Anita",
+      "yes",
+      "none",
+      "as soon as you can",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Hyderabadi biryani (Chicken, Medium, Cucumber raita)"
+      ]
+    }
+  },
+  {
+    "id": "remove-item",
+    "turns": [
+      "two garlic naan and a mango lassi",
+      "actually drop the lassi",
+      "that's it",
+      "Ben",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "2× Garlic naan"
+      ]
+    }
+  },
+  {
+    "id": "change-quantity",
+    "turns": [
+      "three samosas",
+      "make that four",
+      "and a masala chai",
+      "that's all",
+      "Kim",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "4× Vegetable samosa",
+        "1× Masala chai"
+      ]
+    }
+  },
+  {
+    "id": "another-one",
+    "turns": [
+      "a mango lassi",
+      "and another mango lassi",
+      "and a kulfi",
+      "done",
+      "Ria",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "2× Mango lassi",
+        "1× Kulfi"
+      ]
+    }
+  },
+  {
+    "id": "kitchen-note",
+    "turns": [
+      "a lamb rogan josh medium, no onions",
+      "that's all",
+      "Dev",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Lamb rogan josh (Medium) [no onions]"
+      ]
+    }
+  },
+  {
+    "id": "aliases",
+    "turns": [
+      "can I have a dal, mild, and two roti and some poppadoms",
+      "that's it",
+      "Kiran",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Dal tadka (Mild)",
+        "2× Tandoori roti",
+        "1× Poppadoms and chutneys"
+      ]
+    }
+  },
+  {
+    "id": "asr-slips",
+    "turns": [
+      "one garlik naan, a mango lassie and a chicken tika hot",
+      "that's all",
+      "Jo",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Garlic naan",
+        "1× Mango lassi",
+        "1× Chicken tikka (Hot)"
+      ]
+    }
+  },
+  {
+    "id": "digits",
+    "turns": [
+      "2 butter chicken hot and 4 plain naan",
+      "that's all",
+      "Max",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "2× Butter chicken (Hot)",
+        "4× Plain naan"
+      ]
+    }
+  },
+  {
+    "id": "later-time",
+    "turns": [
+      "a paneer tikka, medium",
+      "that's everything",
+      "Zoe",
+      "yes",
+      "no",
+      "at 7:30 please",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Paneer tikka (Medium)"
+      ],
+      "time": "19:30"
+    }
+  },
+  {
+    "id": "later-time-words",
+    "turns": [
+      "a vindaloo with lamb",
+      "that's all",
+      "Raj",
+      "yes",
+      "no",
+      "half past eight",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Vindaloo (Lamb)"
+      ],
+      "time": "20:30"
+    }
+  },
+  {
+    "id": "allergy-noted",
+    "turns": [
+      "a korma with paneer and a peshwari naan",
+      "that's all",
+      "Ella",
+      "yes",
+      "yes, my son is allergic to nuts",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Korma (Paneer)",
+        "1× Peshwari naan"
+      ],
+      "allergy": true
+    }
+  },
+  {
+    "id": "new-number",
+    "turns": [
+      "a chana masala, hot",
+      "that's it",
+      "Sara",
+      "no",
+      "five five five, eight seven zero, one one zero two",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Chana masala (Hot)"
+      ],
+      "phone": "5558701102"
+    }
+  },
+  {
+    "id": "no-caller-id",
+    "caller": null,
+    "turns": [
+      "a mango lassi and a gulab jamun",
+      "that's all",
+      "Tom",
+      "555 201 7788",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Mango lassi",
+        "1× Gulab jamun"
+      ],
+      "phone": "5552017788"
+    }
+  },
+  {
+    "id": "change-at-readback",
+    "turns": [
+      "two plain naan and a dal, medium",
+      "that's all",
+      "Neha",
+      "yes",
+      "no",
+      "asap",
+      "no",
+      "add a garlic naan",
+      "that's it",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "2× Plain naan",
+        "1× Dal tadka (Medium)",
+        "1× Garlic naan"
+      ]
+    }
+  },
+  {
+    "id": "food-during-details",
+    "turns": [
+      "a butter chicken mild",
+      "that's all",
+      "oh and a mango lassi",
+      "Amir",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Butter chicken (Mild)",
+        "1× Mango lassi"
+      ]
+    }
+  },
+  {
+    "id": "question-then-order",
+    "turns": [
+      "how much is the butter chicken?",
+      "ok I'll take one, medium",
+      "that's all",
+      "Gil",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Butter chicken (Medium)"
+      ]
+    }
+  },
+  {
+    "id": "not-on-menu",
+    "turns": [
+      "do you have lamb chops?",
+      "ok then a tandoori chicken, hot",
+      "that's it",
+      "Ian",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Tandoori chicken (Hot)"
+      ]
+    }
+  },
+  {
+    "id": "wants-person",
+    "turns": [
+      "hi, can I speak to someone please"
+    ],
+    "expect": {
+      "outcome": "handoff",
+      "lines": []
+    }
+  },
+  {
+    "id": "status-unknown-order",
+    "caller": "+15550000000",
+    "turns": [
+      "is my order ready?",
+      "one two three"
+    ],
+    "expect": {
+      "outcome": "handoff",
+      "lines": []
+    }
+  },
+  {
+    "id": "caterer-handoff",
+    "turns": [
+      "um so basically we need food for like a party of fifty people next saturday",
+      "yeah catering"
+    ],
+    "expect": {
+      "outcome": "handoff",
+      "lines": []
+    }
+  },
+  {
+    "id": "hard-replace",
+    "turns": [
+      "two garlic naan and a mango lassi",
+      "swap the lassi for a masala chai",
+      "that's all",
+      "Lu",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "2× Garlic naan",
+        "1× Masala chai"
+      ]
+    }
+  },
+  {
+    "id": "hard-both-same-choice",
+    "turns": [
+      "two tikka masalas, both with chicken and both medium",
+      "that's all",
+      "Bo",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "2× Tikka masala (Chicken, Medium)"
+      ]
+    }
+  },
+  {
+    "id": "hard-reorder-spice",
+    "turns": [
+      "a hot butter chicken and a mild chicken tikka",
+      "that's all",
+      "Cy",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Butter chicken (Hot)",
+        "1× Chicken tikka (Mild)"
+      ]
+    }
+  },
+  {
+    "id": "hard-correction",
+    "turns": [
+      "a chicken tikka hot",
+      "sorry, I meant mild",
+      "that's all",
+      "Di",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Chicken tikka (Mild)"
+      ]
+    }
+  },
+  {
+    "id": "hard-chatty",
+    "turns": [
+      "yeah hi so we were thinking maybe the saag paneer, my wife likes it medium, and um a couple of naans, garlic ones",
+      "that's it",
+      "Eve",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Saag paneer (Medium)",
+        "2× Garlic naan"
+      ]
+    }
+  },
+  {
+    "id": "hard-cancel-all",
+    "turns": [
+      "a mango lassi",
+      "actually forget it, cancel everything",
+      "no that's all"
+    ],
+    "expect": {
+      "outcome": "ended",
+      "lines": []
+    }
+  }
+]

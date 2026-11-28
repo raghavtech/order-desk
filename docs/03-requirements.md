@@ -33,7 +33,7 @@ Priorities: **M** = must have for the first pilot, **S** = should have soon afte
 | V13 | Recognise returning callers: "Welcome back, Sam. Your usual chicken tikka, medium?" Remember allergies they have stated before, with consent. | S |
 | V14 | One suggestion per order, configurable and skippable: a drink, a side, or the day's special. | S |
 | V15 | Take payment by sending a secure payment link by SMS. Card numbers are never spoken to the assistant. | S |
-| V16 | Answer in Spanish (or the shop's second language) when the caller speaks it. | C |
+| V16 | Answer in the caller's language: English, Hindi, Telugu, Tamil, Kannada or Spanish, including mixed speech such as Hinglish (decided 2026-11-27, [06 #8](06-open-questions.md)). | M |
 | V17 | Barge-in: the caller can interrupt the assistant mid-sentence. | S |
 | V18 | Outside opening hours: say the hours, and optionally take a scheduled order for the next opening. | S |
 
@@ -84,6 +84,7 @@ Priorities: **M** = must have for the first pilot, **S** = should have soon afte
 | S5 | Business settings: name, address, hours, holiday closures, tax rate, phone greeting, voice, upsell rule, handoff rules, concurrency, capacity per slot. | M |
 | S6 | Customer records keyed by phone number: name, order history, allergies, SMS consent, notes. Customers can be deleted on request. | M |
 | S7 | Users and roles: owner, receptionist, kitchen. Kitchen screens sign in once per device. | M |
+| S8 | Recording settings, changed by the owner only: recording on or off (default on), audio retention (default 7 days), storage folder (default local data folder), roles allowed to play audio back (default owner only). | M |
 
 ### Insight
 
@@ -103,7 +104,7 @@ Priorities: **M** = must have for the first pilot, **S** = should have soon afte
 | **Accuracy** | At least 98 % of AI-confirmed orders match what the caller wanted, measured on the eval suite and on sampled real calls. |
 | **Availability** | The kitchen and counter work through an internet outage (local server on the LAN). If the phone AI is down, calls ring through to the receptionist's phone. |
 | **Concurrency** | At least 3 simultaneous AI calls on the reference hardware (a Mac mini or a small GPU box), plus 5 screens. |
-| **Privacy** | Recording announcement where the law needs it (two-party-consent states). Recordings and transcripts are kept for a configurable period (default 30 days). Phone numbers are visible only to staff. Customers can be erased. |
+| **Privacy** | Recording announcement where the law needs it (two-party-consent states). Audio is stored only on the shop server and kept for a configurable period (default 7 days). Transcripts are kept for a configurable period (default 30 days). Only the owner can play audio back by default. Phone numbers are visible only to staff. Customers can be erased. |
 | **Payments** | No card data touches our system. Payment links come from a PCI-compliant provider (Stripe or Square). |
 | **SMS** | US A2P 10DLC registration through the SMS provider. STOP and HELP are honoured. |
 | **Usability** | The KDS works with greasy fingers: big targets and no small menus. The console is usable one-handed on a tablet. |
