@@ -94,7 +94,8 @@
     "expect": {
       "outcome": "order",
       "lines": [
-        "1× Hyderabadi biryani (Chicken, Medium, Cucumber raita)"
+        "1× Hyderabadi dum biryani (Chicken, Medium)",
+        "1× Cucumber raita"
       ]
     }
   },
@@ -554,6 +555,188 @@
     "expect": {
       "outcome": "ended",
       "lines": []
+    }
+  },
+  {
+    "id": "biryani-which",
+    "turns": [
+      "can I get a chicken biryani",
+      "the hyderabadi one",
+      "medium",
+      "that's all",
+      "Nia",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Hyderabadi dum biryani (Chicken, Medium)"
+      ]
+    }
+  },
+  {
+    "id": "biryani-by-position",
+    "turns": [
+      "two biryanis please",
+      "the second one",
+      "goat",
+      "that's it",
+      "Nia",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "2× Lucknowi biryani (Goat)"
+      ]
+    }
+  },
+  {
+    "id": "biryani-list",
+    "turns": [
+      "what biryanis do you have?",
+      "the lucknowi with lamb please",
+      "that's all",
+      "Nia",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Lucknowi biryani (Lamb)"
+      ]
+    }
+  },
+  {
+    "id": "recommendation",
+    "turns": [
+      "what do you recommend?",
+      "I'll have the butter chicken, medium",
+      "that's all",
+      "Nia",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Butter chicken (Medium)"
+      ]
+    }
+  },
+  {
+    "id": "goat-curry",
+    "turns": [
+      "a goat korma and a plain naan",
+      "that's all",
+      "Nia",
+      "yes",
+      "no",
+      "asap",
+      "yes"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Korma (Goat)",
+        "1× Plain naan"
+      ]
+    }
+  },
+  {
+    "id": "options-while-choosing",
+    "turns": [
+      "Can I get a biryani?",
+      "Well, what are the options?",
+      "How about Hyderabadi dum biryani?",
+      "Chicken.",
+      "Medium.",
+      "That's all for today. Thank you.",
+      "Bhargav",
+      "yes",
+      "nope",
+      "yes please",
+      "go ahead"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Hyderabadi dum biryani (Chicken, Medium)"
+      ]
+    }
+  },
+  {
+    "id": "choices-before-dish",
+    "turns": [
+      "Can I have a medium, goat biryani?",
+      "I'll take the Hyderabadi one.",
+      "That's all.",
+      "Bhargav",
+      "yes",
+      "nope",
+      "yes please",
+      "go ahead"
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Hyderabadi dum biryani (Goat, Medium)"
+      ]
+    }
+  },
+  {
+    "id": "add-after-placing",
+    "turns": [
+      "A mango lassi, that's all.",
+      "Ana",
+      "yes",
+      "no",
+      "asap",
+      "yes",
+      "And can I include another item in the same order?",
+      "A garlic naan.",
+      "That's all.",
+      "Yes.",
+      "No thanks, bye."
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Mango lassi",
+        "1× Garlic naan"
+      ]
+    }
+  },
+  {
+    "id": "said-it-already",
+    "turns": [
+      "Hyderabadi dum biryani, medium size spice level, as soon as possible.",
+      "Chicken.",
+      "Can you add two naans in the same order?",
+      "Well, I asked for naan, I don't want another dum biryani.",
+      "That's all for today. Thank you.",
+      "Bhargav",
+      "Uh-huh, yep.",
+      "No.",
+      "Yes, go ahead."
+    ],
+    "expect": {
+      "outcome": "order",
+      "lines": [
+        "1× Hyderabadi dum biryani (Chicken, Medium)",
+        "2× Plain naan"
+      ]
     }
   }
 ]

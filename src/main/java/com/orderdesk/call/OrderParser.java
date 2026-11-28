@@ -109,7 +109,17 @@ public final class OrderParser {
             }
             return new Parse(Intent.NONE, List.of(), unknown, unexplained, false, null);
         }
-        return build(spans, tokens, ctx, done);
+        Parse built = build(spans, tokens, ctx, done);
+        // A reminder ("I asked for naan") or a "not another" names things already ordered: no new lines for them.
+        if (Words.REMINDER.matcher(n).find() || Words.NOT_ANOTHER.matcher(n).find()) {
+            boolean notAnother = Words.NOT_ANOTHER.matcher(n).find();
+            List<Act> kept = built.acts().stream().filter(a -> !(a.op == Act.Op.ADD && (notAnother
+                    || a.itemId != null && inCart(ctx, a.itemId)
+                    || a.itemId == null && a.options.stream().anyMatch(o -> inCart(ctx, o))))).toList();
+            return new Parse(built.intent(), new ArrayList<>(kept), kept.isEmpty() ? List.of() : built.unknown(),
+                    kept.isEmpty() ? 0 : built.unexplained(), built.done(), null);
+        }
+        return built;
     }
 
     /** Puts the item just asked about where the caller would have named it. */
@@ -281,9 +291,24 @@ public final class OrderParser {
                 case ITEM, MOD, BOTH -> {
                     notePrefix = null;
                     noteWords.clear();
-                    String itemId = first(s, Lexicon.Kind.ITEM);
+                    List<String> itemIds = s.entries.stream().filter(e -> e.kind() == Lexicon.Kind.ITEM).map(Lexicon.Entry::id).distinct().toList();
+                    String itemId = itemIds.isEmpty() ? null : itemIds.get(0);
+                    if (itemIds.size() > 1) {
+                        // Several dishes go by these words. One already on the order is the one meant for a change.
+                        List<String> ordered = itemIds.stream().filter(id -> inCart(ctx, id)).toList();
+                        if (ordered.size() == 1 && (negate || change)) {
+                            itemId = ordered.get(0);
+                            itemIds = List.of(itemId);
+                        }
+                    }
                     String modId = pickMod(s, current, ctx);
-                    Span after = k + 1 < spans.size() ? spans.get(k + 1) : null;
+                    // A run of choices right before a dish belongs to it: "a medium, goat biryani".
+                    int ahead = k + 1;
+                    while (ahead < spans.size() && (spans.get(ahead).type == T.MOD || spans.get(ahead).type == T.AND && ahead + 1 < spans.size()
+                            && spans.get(ahead + 1).type == T.MOD)) {
+                        ahead++;
+                    }
+                    Span after = ahead < spans.size() ? spans.get(ahead) : null;
                     if (s.type == T.MOD && after != null && after.type == T.ITEM) {
                         // A choice right before an item belongs to that item: "a mild chicken tikka".
                         s.entries.stream().filter(e -> e.kind() == Lexicon.Kind.MODIFIER).map(Lexicon.Entry::id).forEach(before::add);
@@ -323,10 +348,12 @@ public final class OrderParser {
                                 replacing.op = Act.Op.REMOVE;
                                 replacing = null;
                             }
-                            current = Act.add(itemId, qty == null ? 1 : qty);
+                            current = Act.add(itemIds.size() > 1 ? null : itemId, qty == null ? 1 : qty);
+                            current.options = itemIds.size() > 1 ? itemIds : List.of();
                             current.said = s.start < 0 ? List.of() : List.copyOf(tokens.subList(s.start, s.end));
+                            List<String> fits = current.itemId != null ? List.of(current.itemId) : current.options;
                             for (String m : before) {
-                                if (lex.offers(itemId, m)) {
+                                if (fits.stream().anyMatch(i -> lex.offers(i, m))) {
                                     current.mods.removeIf(x -> sameGroup(x, m));
                                     current.mods.add(m);
                                 }
@@ -338,7 +365,8 @@ public final class OrderParser {
                         negate = false;
                         with = false;
                     } else {
-                        Act target = current != null && current.itemId != null && lex.offers(current.itemId, modId) ? current : null;
+                        Act target = current != null && (current.itemId != null ? lex.offers(current.itemId, modId)
+                                : current.options.stream().anyMatch(o -> lex.offers(o, modId))) ? current : null;
                         if (negate) {
                             if (target != null && target.op == Act.Op.ADD) {
                                 target.mods.remove(modId);
@@ -410,6 +438,7 @@ public final class OrderParser {
         int used = 0;
         for (Object[] sp : a.splits) {
             Act part = Act.add(a.itemId, (Integer) sp[0]);
+            part.options = a.options;
             part.mods.addAll(a.mods);
             part.mods.removeIf(x -> sameGroup(x, (String) sp[1]));
             part.mods.add((String) sp[1]);
@@ -419,6 +448,7 @@ public final class OrderParser {
         }
         if (a.splits.size() == 1 && used < a.qty) {
             Act rest = Act.add(a.itemId, a.qty - used);
+            rest.options = a.options;
             rest.mods.addAll(a.mods);
             rest.note = a.note;
             out.add(rest);
@@ -468,9 +498,10 @@ public final class OrderParser {
         if (mods.isEmpty()) {
             return null;
         }
-        if (current != null && current.itemId != null) {
+        if (current != null && (current.itemId != null || !current.options.isEmpty())) {
+            List<String> items = current.itemId != null ? List.of(current.itemId) : current.options;
             for (Lexicon.Entry e : mods) {
-                if (lex.offers(current.itemId, e.id())) {
+                if (items.stream().anyMatch(i -> lex.offers(i, e.id()))) {
                     return e.id();
                 }
             }
@@ -576,6 +607,10 @@ public final class OrderParser {
     }
 
     private static String topic(String n) {
+        if (n.matches(".*\\b(recommend\\w*|suggest\\w*|house special\\w*|chefs? special\\w*|speciality|specialty|signature|"
+                + "best (dish|thing|seller)|whats good|what is good|most popular|famous for|known for)\\b.*")) {
+            return "recommend";
+        }
         if (n.matches(".*\\b(how much|price|cost|costs|charge)\\b.*")) {
             return "price";
         }

@@ -117,6 +117,7 @@ const COLUMNS: Column[] = [
                   <button type="button" class="ocard" [class.sel]="selected() === o.id" [class.flash]="highlight() === o.id"
                     [class.dim]="o.state === 'SCHEDULED' || c.id === 'done'" (click)="selected.set(o.id)">
                     <span class="top"><b>#{{ o.number }} {{ o.customerName }}</b><span class="num">{{ fmt(o.totalCents) }}</span></span>
+                    @if (o.day !== today()) { <span class="tag warn" style="align-self: flex-start">{{ dayLabel(o.day) }}</span> }
                     <span class="sub">
                       <span [class.late]="isLate(o)">{{ timeLabel(o) }}</span>
                       <span>{{ channelLabels[o.channel] }}</span>
@@ -233,6 +234,18 @@ export class BoardPage {
     } catch {
       // The orders still show; calls refresh on the next event.
     }
+  }
+
+  /** The shop's date as orders record it (yyyy-mm-dd), from this screen's clock. */
+  today() {
+    const d = new Date(this.now());
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  dayLabel(day: string) {
+    const y = new Date(this.now() - 86_400_000);
+    const yesterday = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+    return day === yesterday ? 'From yesterday' : 'From ' + new Date(day + 'T12:00').toLocaleDateString([], { month: 'short', day: 'numeric' });
   }
 
   duration(from: number) {

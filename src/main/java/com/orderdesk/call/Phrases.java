@@ -63,6 +63,60 @@ public class Phrases {
         return "Okay, I've taken off the " + join(names) + ".";
     }
 
+    /** "Which biryani would you like? We have the Hyderabadi dum biryani, $16.99, and the Lucknowi biryani, $17.99." */
+    public String whichDish(String said, List<String> dishesWithPrices) {
+        return "Which " + said + " would you like? We have " + join(dishesWithPrices.stream().map(d -> "the " + d).toList()) + ".";
+    }
+
+    public String listDishes(String what, List<String> dishesWithPrices) {
+        return "We have " + join(dishesWithPrices.stream().map(d -> "the " + d).toList()) + ". Which would you like?";
+    }
+
+    /** House specials, each with a short description from the menu. */
+    public String recommend(List<String> dishes) {
+        if (dishes.isEmpty()) {
+            return "Everything is made fresh to order. Is there a dish you're in the mood for?";
+        }
+        if (dishes.size() == 1) {
+            return "Our house special is the " + dishes.get(0) + ". Would you like to try it?";
+        }
+        StringBuilder b = new StringBuilder("Our house specials are the ");
+        for (int i = 0; i < dishes.size(); i++) {
+            b.append(i == 0 ? "" : i == dishes.size() - 1 ? "; and the " : "; the ").append(dishes.get(i));
+        }
+        return b.append(". Would you like to try one?").toString();
+    }
+
+    public String vegetarianDishes(List<String> dishes) {
+        return dishes.isEmpty() ? "I'm sorry, we don't have vegetarian dishes on the menu today."
+                : "Our vegetarian dishes include the " + join(dishes) + ". Which would you like?";
+    }
+
+    public String haveThat(List<String> lines) {
+        return "Sorry about that. So far I have " + join(lines) + ". Anything else?";
+    }
+
+    public String ofCourse() {
+        return "Of course. What would you like to order?";
+    }
+
+    public String whatToAdd(int number) {
+        return "Of course. What would you like to add to order " + number + "?";
+    }
+
+    public String amended(int number, String time) {
+        return "Done. I've updated order " + number + ", and it'll be ready at " + time + ". Anything else?";
+    }
+
+    public String separateOrder(int oldNumber, int newNumber, String time) {
+        return "The kitchen has already started order " + oldNumber + ", so I've put this in a separate order, number " + newNumber
+                + ". It'll be ready at " + time + ". Anything else?";
+    }
+
+    public String anythingElseHelp() {
+        return "Sorry, I didn't catch that. Is there anything else I can help with?";
+    }
+
     public String askName() {
         return "What name should I put the order under?";
     }
@@ -153,6 +207,10 @@ public class Phrases {
         return "What's your order number?";
     }
 
+    public String noOrderNumber(int number) {
+        return "Sorry, I can't find an order " + number + " today.";
+    }
+
     public String noSuchOrder() {
         return "Sorry, I couldn't find that order. Let me get someone to help.";
     }
@@ -166,6 +224,14 @@ public class Phrases {
             case "SCHEDULED" -> "Order " + number + " is booked for pickup at " + time + ".";
             default -> "Order " + number + " is in the queue, and should be ready at " + time + ".";
         };
+    }
+
+    /** Several orders today for this number. */
+    public String statusMany(List<int[]> numbersByState, List<String> sentences, boolean allReady) {
+        if (allReady) {
+            return "Orders " + join(numbersByState.stream().map(n -> String.valueOf(n[0])).toList()) + " are all ready for pickup.";
+        }
+        return String.join(" ", sentences);
     }
 
     public String price(String item, String price) {

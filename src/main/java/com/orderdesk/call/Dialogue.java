@@ -89,21 +89,57 @@ public class Dialogue {
     // ---- Taking the order ----
 
     private String ordering(Conversation c, String text, Effect[] effect) {
+        text = pickupTime(c, text);
         OrderParser.Parse p = parser.parse(text, context(c));
+        if (c.talkingStatus && p.acts().isEmpty() && numberIn(text) != null) {
+            // "I'm asking about 103", right after a status answer.
+            return status(c, text, effect);
+        }
+        c.talkingStatus = false;
+        if (p.acts().isEmpty() && Words.WANT_TO_ORDER.matcher(Words.normalize(text)).find()) {
+            path.get()[0] = "rules";
+            c.misses = 0;
+            trace("wants to order");
+            return say.ofCourse();
+        }
+        String said = Words.normalize(text);
+        if (p.acts().isEmpty() && !c.cart.isEmpty()
+                && (Words.REMINDER.matcher(said).find() || Words.NOT_ANOTHER.matcher(said).find())) {
+            // "I asked for naan, I don't want another biryani": confirm what's on the order.
+            path.get()[0] = "rules";
+            trace("reminder: nothing to change");
+            return say.haveThat(c.cart.stream().map(this::describe).toList());
+        }
         trace("parsed: " + p.intent() + " " + names(p.acts()) + (p.unknown().isEmpty() ? "" : " unknown " + p.unknown()));
         OrderParser.Intent intent = p.intent();
         List<Act> acts = p.acts();
         List<String> unknown = p.unknown();
         boolean done = p.done() || intent == OrderParser.Intent.DONE;
         path.get()[0] = "rules";
-        if (needsModel(p)) {
+        if (c.choosing != null && p.acts().stream().noneMatch(a -> a.op == Act.Op.ADD && a.itemId != null)
+                && Words.OPTIONS.matcher(Words.normalize(text)).find()) {
+            path.get()[0] = "rules";
+            trace("describing the options");
+            return say.listDishes("", c.choosing.options.stream().map(id -> {
+                Menu.Item i = shop.lexicon().item(id);
+                String b = brief(i.description());
+                return dishWithPrice(id) + (b.isEmpty() ? "" : ", " + b);
+            }).toList());
+        }
+        boolean pickingByPosition = c.choosing != null && ORDINAL.matcher(Words.normalize(text)).find();
+        if (needsModel(p) && !pickingByPosition) {
             Optional<OrderAgent.Understood> m = shop.askModel(c, text);
             if (m.isPresent()) {
                 OrderAgent.Understood u = m.get();
                 path.get()[0] = "model";
                 modelMillis.get()[0] = u.millis();
                 trace("model (" + u.millis() + " ms): " + u.intent() + " " + names(u.acts()) + (u.unknown().isEmpty() ? "" : " unknown " + u.unknown()));
-                if (u.intent() != OrderParser.Intent.NONE || !u.acts().isEmpty()) {
+                boolean parserActed = !p.acts().isEmpty() && p.intent() == OrderParser.Intent.ORDER;
+                boolean modelOrders = u.intent() == OrderParser.Intent.ORDER || u.intent() == OrderParser.Intent.DONE;
+                if (parserActed && !modelOrders) {
+                    // The parser found real changes in the caller's words; a different reading by the model doesn't win.
+                    trace("kept the parser's reading");
+                } else if (u.intent() != OrderParser.Intent.NONE || !u.acts().isEmpty()) {
                     intent = u.intent();
                     acts = merge(u.acts(), p.acts());
                     unknown = u.unknown();
@@ -119,13 +155,21 @@ public class Dialogue {
                 return handoff(c, "The caller asked for a person.", effect);
             }
             case STATUS -> {
-                return status(c, effect);
+                return status(c, text, effect);
             }
             case QUESTION -> {
                 OrderParser.Question q = p.question() != null ? p.question() : new OrderParser.Question(List.of(), "describe", text);
-                return answer(c, q, unknown) + " " + (c.cart.isEmpty() ? say.whatToOrder() : say.anythingElse());
+                String a = answer(c, q, unknown);
+                return a.endsWith("?") ? a : a + " " + (c.cart.isEmpty() ? say.whatToOrder() : say.anythingElse());
             }
             default -> { }
+        }
+        acts = new ArrayList<>(acts);
+        String which = choose(c, acts, text);
+        acts = acts.stream().filter(a -> !(a.op == Act.Op.ADD && a.itemId == null)).toList();
+        if (which != null && acts.isEmpty()) {
+            c.misses = 0;
+            return which;
         }
         CartEdit.Result r = CartEdit.apply(shop.lexicon(), c.cart, acts, c.lastLine);
         c.mentioned = null;
@@ -145,7 +189,21 @@ public class Dialogue {
             out.append(say.removed(r.removedNames().stream().map(Dialogue::lower).toList())).append(' ');
         }
         String problem = fixProblems(c, out);
+        if (which != null) {
+            // Which dish comes first; any missing choice on the other lines is asked after.
+            List<Cart.Line> done1 = touched.stream().filter(l -> c.cart.stream().anyMatch(x -> x == l)).toList();
+            if (!done1.isEmpty()) {
+                out.append(say.added(done1.stream().map(this::describe).toList())).append(' ');
+            }
+            return out.append(which).toString().trim();
+        }
         if (problem != null) {
+            // Say what was added (other than the line the question is about), then ask.
+            Cart.Line asked = c.askedLine != null && c.askedLine < c.cart.size() ? c.cart.get(c.askedLine) : null;
+            List<Cart.Line> others = touched.stream().filter(l -> l != asked && c.cart.stream().anyMatch(x -> x == l)).toList();
+            if (!others.isEmpty()) {
+                out.append(say.added(others.stream().map(this::describe).toList())).append(' ');
+            }
             return out.append(problem).toString().trim();
         }
         List<Cart.Line> still = touched.stream().filter(l -> c.cart.stream().anyMatch(x -> x == l)).toList();
@@ -172,6 +230,19 @@ public class Dialogue {
      * naan for "naans, garlic ones".
      */
     private List<Act> merge(List<Act> model, List<Act> parser) {
+        // Choices the parser heard for a dish stay on it, even if the model's reading left them out.
+        for (Act m : model) {
+            if (m.op != Act.Op.ADD || m.itemId == null) {
+                continue;
+            }
+            parser.stream().filter(p -> p.op == Act.Op.ADD && m.itemId.equals(p.itemId)).findFirst().ifPresent(p -> {
+                for (String mod : p.mods) {
+                    if (!m.mods.contains(mod)) {
+                        m.mods.add(mod);
+                    }
+                }
+            });
+        }
         List<Act> out = new ArrayList<>(model);
         for (Act p : parser) {
             if (p.op != Act.Op.ADD || p.said.isEmpty()) {
@@ -195,6 +266,95 @@ public class Dialogue {
         item.aliases().forEach(a -> words.addAll(Words.tokens(a)));
         words.removeIf(w -> Words.FILLER.contains(w) || w.length() < 3);
         return words;
+    }
+
+    private static final java.util.regex.Pattern ORDINAL = java.util.regex.Pattern.compile(
+            "\\b(first|1st|second|2nd|third|3rd|last|top|former|latter)\\b");
+
+    /**
+     * Settles which dish the caller means. An add that names the dish being chosen (or "the first one") takes its
+     * place, keeping the quantity and choices said before; a new ambiguous add becomes the next question. Returns
+     * that question, or null when nothing is waiting on a choice.
+     */
+    private String choose(Conversation c, List<Act> acts, String text) {
+        Act pending = c.choosing;
+        if (pending != null) {
+            Act picked = acts.stream().filter(a -> a.op == Act.Op.ADD && a.itemId != null && pending.options.contains(a.itemId)).findFirst().orElse(null);
+            String n = Words.normalize(text);
+            java.util.regex.Matcher m = ORDINAL.matcher(n);
+            if (picked == null && m.find()) {
+                String w = m.group(1);
+                int i = switch (w) {
+                    case "first", "1st", "top", "former" -> 0;
+                    case "second", "2nd" -> 1;
+                    case "third", "3rd" -> 2;
+                    default -> pending.options.size() - 1;
+                };
+                if (i < pending.options.size()) {
+                    picked = Act.add(pending.options.get(i), 1);
+                    picked.qty = null;
+                    acts.add(picked);
+                }
+            }
+            if (picked != null) {
+                if (picked.qty == null || picked.qty == 1) {
+                    picked.qty = pending.qty;
+                }
+                for (String mod : pending.mods) {
+                    if (!picked.mods.contains(mod)) {
+                        picked.mods.add(mod);
+                    }
+                }
+                if (picked.note == null) {
+                    picked.note = pending.note;
+                }
+                c.choosing = null;
+                trace("chose: " + shop.lexicon().item(picked.itemId).name());
+            }
+        }
+        Act ambiguous = acts.stream().filter(a -> a.op == Act.Op.ADD && a.itemId == null && !a.options.isEmpty()).findFirst().orElse(null);
+        if (ambiguous != null) {
+            c.choosing = ambiguous;
+        }
+        if (c.choosing == null) {
+            return null;
+        }
+        Act a = c.choosing;
+        String said = a.said.isEmpty() ? "one" : String.join(" ", a.said);
+        trace("which dish: " + said + " → " + a.options.stream().map(o -> shop.lexicon().item(o).name()).toList());
+        return say.whichDish(said, a.options.stream().map(this::dishWithPrice).toList());
+    }
+
+    private String dishWithPrice(String itemId) {
+        Menu.Item i = shop.lexicon().item(itemId);
+        return lower(i.name()) + ", " + shop.money(i.priceCents());
+    }
+
+    private static final java.util.regex.Pattern TIME_WORDS = java.util.regex.Pattern.compile(
+            "(?i)\\b(as soon as (possible|you can)|asap|right away|for (\\d{1,2}(:\\d{2})? ?(am|pm|a\\.m\\.|p\\.m\\.)?|"
+            + "(half past|quarter (past|to)) \\w+)|in (an hour|half an hour|\\d+ minutes))\\b");
+
+    /**
+     * A pickup time said while ordering ("as soon as possible", "for 7:30") is kept, so it isn't asked again, and
+     * taken out of what the parser sees.
+     */
+    private String pickupTime(Conversation c, String text) {
+        java.util.regex.Matcher m = TIME_WORDS.matcher(text);
+        if (!m.find()) {
+            return text;
+        }
+        String phrase = m.group();
+        Long t = Spoken.time(phrase, shop.now(), shop.zone());
+        if (t != null) {
+            c.requestedAt = t;
+        } else if (Words.ASAP.matcher(Words.normalize(phrase)).find()) {
+            c.requestedAt = null;
+        } else {
+            return text;
+        }
+        c.timeAsked = true;
+        trace("pickup time: " + (t == null ? "as soon as possible" : say.time(t, shop.zone())));
+        return (text.substring(0, m.start()) + " " + text.substring(m.end())).trim();
     }
 
     /** The language model is asked when the parser couldn't account for the words, or understood nothing. */
@@ -470,6 +630,31 @@ public class Dialogue {
     }
 
     private String place(Conversation c, Effect[] effect) {
+        if (c.amending && c.orderId != null) {
+            List<Cart.Line> before = placedLines.getOrDefault(c, List.of());
+            List<Cart.Line> added = c.cart.stream().filter(l -> before.stream().noneMatch(b -> b.equals(l))).toList();
+            int oldNumber = c.orderNumber;
+            Order o;
+            try {
+                o = shop.amend(c, added);
+            } catch (RuntimeException e) {
+                trace("couldn't amend: " + e.getMessage());
+                return handoff(c, "Couldn't add to the order: " + e.getMessage(), effect);
+            }
+            c.amending = false;
+            c.stage = Conversation.Stage.PLACED;
+            effect[0] = Effect.PLACED;
+            if (o.number() != oldNumber) {
+                c.orderId = o.id();
+                c.orderNumber = o.number();
+                c.cart.clear();
+                c.cart.addAll(added);
+                trace("separate order: #" + o.number());
+                return say.separateOrder(oldNumber, o.number(), say.time(o.promisedAt(), shop.zone()));
+            }
+            trace("amended: #" + o.number());
+            return say.amended(o.number(), say.time(o.promisedAt(), shop.zone()));
+        }
         Order o;
         try {
             o = shop.place(c);
@@ -489,39 +674,93 @@ public class Dialogue {
     private String afterPlaced(Conversation c, String text, Effect[] effect) {
         path.get()[0] = "rules";
         OrderParser.Parse p = parser.parse(text, OrderParser.Context.empty());
-        if (p.intent() == OrderParser.Intent.STATUS) {
-            return status(c, effect);
+        if (p.intent() == OrderParser.Intent.STATUS || c.talkingStatus && numberIn(text) != null) {
+            return status(c, text, effect);
         }
         if (p.intent() == OrderParser.Intent.QUESTION) {
-            return answer(c, p.question(), p.unknown()) + " " + say.anythingElse();
+            String a = answer(c, p.question(), p.unknown());
+            return a.endsWith("?") ? a : a + " " + say.anythingElse();
         }
+        String n = Words.normalize(text);
         if (p.intent() == OrderParser.Intent.ORDER && !p.acts().isEmpty()) {
-            // A second order on the same call.
-            c.cart.clear();
-            c.lastLine = null;
-            c.orderId = null;
-            c.allergyAsked = false;
-            c.timeAsked = false;
-            c.requestedAt = null;
-            c.stage = Conversation.Stage.ORDERING;
+            // More for the same order: added to it, then read back again.
+            startAmending(c);
             return ordering(c, text, effect);
         }
-        effect[0] = Effect.END;
-        c.stage = Conversation.Stage.ENDED;
-        return say.goodbye(shop.name());
+        if (Words.MORE.matcher(n).find() && !Words.no(text)) {
+            startAmending(c);
+            return say.whatToAdd(c.orderNumber);
+        }
+        if (Words.BYE.matcher(n).find() || Words.no(text) || p.intent() == OrderParser.Intent.DONE) {
+            effect[0] = Effect.END;
+            c.stage = Conversation.Stage.ENDED;
+            return say.goodbye(shop.name());
+        }
+        c.misses++;
+        if (c.misses >= 2) {
+            effect[0] = Effect.END;
+            c.stage = Conversation.Stage.ENDED;
+            return say.goodbye(shop.name());
+        }
+        return say.anythingElseHelp();
+    }
+
+    /** Lines on the cart when amending began, so only the new ones go in a separate order if need be. */
+    private final java.util.Map<Conversation, List<Cart.Line>> placedLines = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private void startAmending(Conversation c) {
+        c.amending = true;
+        c.stage = Conversation.Stage.ORDERING;
+        c.revising = false;
+        placedLines.put(c, List.copyOf(c.cart));
     }
 
     // ---- Status, questions, handoff ----
 
-    private String status(Conversation c, Effect[] effect) {
+    private static final java.util.regex.Pattern ORDER_NUMBER = java.util.regex.Pattern.compile("\\b(\\d{3})\\b");
+
+    /** An order number in what was said: "103", "order one oh three". */
+    static Integer numberIn(String text) {
+        java.util.regex.Matcher m = ORDER_NUMBER.matcher(text);
+        if (m.find()) {
+            return Integer.parseInt(m.group(1));
+        }
+        String d = Spoken.digits(text);
+        return d.length() == 3 ? Integer.parseInt(d) : null;
+    }
+
+    /**
+     * An order's status. A number in the question picks that order; otherwise the caller's orders today: one is
+     * described, several are summed up. Only the number, state and time are said, never names or items.
+     */
+    private String status(Conversation c, String text, Effect[] effect) {
         path.get()[0] = "rules";
+        c.talkingStatus = true;
+        Integer asked = numberIn(text);
+        if (asked != null) {
+            Optional<Order> o = shop.orderNumber(asked);
+            if (o.isEmpty()) {
+                return say.noOrderNumber(asked) + " " + say.anythingElse();
+            }
+            return describeStatus(o) + " " + say.anythingElse();
+        }
         if (c.orderNumber != null) {
             return describeStatus(shop.orderNumber(c.orderNumber)) + " " + say.anythingElse();
         }
         if (c.callerPhone != null) {
-            List<Order> mine = shop.ordersFor(c.callerPhone);
-            if (!mine.isEmpty()) {
+            List<Order> mine = shop.ordersFor(c.callerPhone).stream()
+                    .filter(o -> o.state() != Order.State.PICKED_UP && o.state() != Order.State.CANCELLED).toList();
+            if (mine.size() == 1) {
                 return describeStatus(Optional.of(mine.get(0))) + " " + say.anythingElse();
+            }
+            if (mine.size() > 1) {
+                List<Order> oldestFirst = new ArrayList<>(mine);
+                oldestFirst.sort(java.util.Comparator.comparingInt(Order::number));
+                boolean allReady = oldestFirst.stream().allMatch(o -> o.state() == Order.State.READY);
+                trace("status: " + oldestFirst.size() + " orders today");
+                return say.statusMany(oldestFirst.stream().map(o -> new int[] {o.number()}).toList(),
+                        oldestFirst.stream().map(o -> say.status(o.number(), o.state().name(), say.time(o.promisedAt(), shop.zone()))).toList(),
+                        allReady) + " " + say.anythingElse();
             }
         }
         c.stage = Conversation.Stage.STATUS_NUMBER;
@@ -538,6 +777,7 @@ public class Dialogue {
         if (o.isEmpty()) {
             return handoff(c, "Couldn't find order " + d + ".", effect, say.noSuchOrder());
         }
+        c.talkingStatus = true;
         c.stage = c.cart.isEmpty() ? Conversation.Stage.ORDERING : Conversation.Stage.ORDERING;
         return describeStatus(o) + " " + say.anythingElse();
     }
@@ -562,6 +802,31 @@ public class Dialogue {
         if (q.topic().equals("hours")) {
             return say.notSure();
         }
+        if (q.topic().equals("recommend")) {
+            List<Menu.Item> specials = shop.lexicon().menu.items().stream().filter(Menu.Item::available)
+                    .filter(i -> i.tags().contains("house_special")).limit(4).toList();
+            if (specials.isEmpty()) {
+                specials = shop.lexicon().menu.items().stream().filter(Menu.Item::available).filter(i -> i.tags().contains("popular")).limit(3).toList();
+            }
+            c.mentioned = specials.size() == 1 ? specials.get(0).id() : null;
+            return say.recommend(specials.stream().map(i -> {
+                String b = brief(i.description());
+                return lower(i.name()) + (b.isEmpty() ? "" : ", " + b);
+            }).toList());
+        }
+        if (q.itemIds().size() > 1) {
+            // "What biryanis do you have?": the choices, and the caller's next words settle which.
+            Act a = Act.add(null, 1);
+            a.options = q.itemIds();
+            a.said = List.of();
+            c.choosing = a;
+            return say.listDishes("", q.itemIds().stream().map(this::dishWithPrice).toList());
+        }
+        if (item == null && q.topic().equals("vegetarian")) {
+            return say.vegetarianDishes(shop.lexicon().menu.items().stream().filter(Menu.Item::available)
+                    .filter(i -> i.tags().contains("vegetarian") || i.tags().contains("vegan"))
+                    .map(i -> lower(i.name())).limit(8).toList());
+        }
         if (item == null) {
             return unknown.isEmpty() ? say.notSure() : say.notOnMenu(unknown);
         }
@@ -578,6 +843,39 @@ public class Dialogue {
             case "have" -> say.haveIt(name, shop.money(item.priceCents()));
             default -> say.describe(name, item.description(), shop.money(item.priceCents()));
         };
+    }
+
+    /**
+     * A description short enough to say aloud: its first real sentence (not a label like "Our house special."), cut
+     * at a comma if it runs long.
+     */
+    static String brief(String description) {
+        String chosen = "";
+        for (String sentence : description.split("(?<=[.!?])\\s+")) {
+            String t = sentence.replaceAll("[.!?]+$", "").trim();
+            if (t.split("\\s+").length >= 4) {
+                chosen = t;
+                break;
+            }
+        }
+        String[] words = chosen.split("\\s+");
+        if (words.length > 14) {
+            String[] parts = chosen.split(",");
+            StringBuilder b = new StringBuilder(parts[0]);
+            for (int i = 1; i < parts.length && b.toString().split("\\s+").length < 8; i++) {
+                b.append(",").append(parts[i]);
+            }
+            chosen = b.toString().trim();
+        }
+        if (chosen.isEmpty()) {
+            return "";
+        }
+        String first = chosen.split(" ")[0];
+        return PROPER.contains(first.toLowerCase(java.util.Locale.ROOT)) ? chosen : lowerFirstWord(chosen);
+    }
+
+    private static String lowerFirstWord(String s) {
+        return s.isEmpty() ? s : Character.toLowerCase(s.charAt(0)) + s.substring(1);
     }
 
     private String handoff(Conversation c, String reason, Effect[] effect) {
@@ -646,13 +944,21 @@ public class Dialogue {
         trace.get().add(s);
     }
 
-    /** Menu names read naturally mid-sentence: "2 garlic naan", but a name like "Hyderabadi biryani" keeps its capital. */
+    /** Regional and proper names that keep their capital mid-sentence. */
+    private static final java.util.Set<String> PROPER = java.util.Set.of("hyderabadi", "lucknowi", "kashmiri", "peshwari", "peshawari",
+            "punjabi", "goan", "chettinad", "malabar", "awadhi", "bombay", "madras", "mughlai", "kerala", "amritsari", "delhi",
+            "bengali", "gujarati", "rajasthani", "mangalorean", "andhra", "chennai", "mysore", "kolkata", "lahori", "afghani",
+            "nepali", "indian", "hakka", "kolhapuri", "kashmir", "hyderabad", "lucknow", "coorg", "udupi");
+
+    /** Menu names read naturally mid-sentence: "2 garlic naan", but "Hyderabadi dum biryani" keeps its capital. */
     private static String lower(String s) {
         if (s.isEmpty()) {
             return s;
         }
         String first = s.split(" ")[0];
-        return first.length() > 1 && Character.isUpperCase(first.charAt(1)) ? s
-                : Character.toLowerCase(s.charAt(0)) + s.substring(1);
+        if (PROPER.contains(first.toLowerCase(java.util.Locale.ROOT)) || first.length() > 1 && Character.isUpperCase(first.charAt(1))) {
+            return s;
+        }
+        return Character.toLowerCase(s.charAt(0)) + s.substring(1);
     }
 }

@@ -60,7 +60,16 @@
           "price": 200,
           "aliases": [
             "gosht",
-            "mutton"
+            "lamb meat"
+          ]
+        },
+        {
+          "name": "Goat",
+          "price": 250,
+          "aliases": [
+            "mutton",
+            "bakra",
+            "goat meat"
           ]
         },
         {
@@ -156,6 +165,78 @@
           "aliases": [
             "raita",
             "raitha"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "biryani-protein",
+      "name": "Protein",
+      "min": 1,
+      "max": 1,
+      "modifiers": [
+        {
+          "name": "Chicken",
+          "aliases": [
+            "murgh"
+          ]
+        },
+        {
+          "name": "Goat",
+          "price": 300,
+          "aliases": [
+            "mutton",
+            "bakra",
+            "goat meat"
+          ]
+        },
+        {
+          "name": "Lamb",
+          "price": 300,
+          "aliases": [
+            "gosht",
+            "lamb meat"
+          ]
+        },
+        {
+          "name": "Prawn",
+          "price": 400,
+          "allergens": [
+            "shellfish"
+          ],
+          "aliases": [
+            "shrimp",
+            "jhinga"
+          ]
+        },
+        {
+          "name": "Vegetable",
+          "price": -200,
+          "aliases": [
+            "veg",
+            "vegetarian",
+            "veggie",
+            "subz"
+          ]
+        },
+        {
+          "name": "Paneer",
+          "allergens": [
+            "milk"
+          ],
+          "aliases": [
+            "cottage cheese"
+          ]
+        },
+        {
+          "name": "Egg",
+          "price": -100,
+          "allergens": [
+            "eggs"
+          ],
+          "aliases": [
+            "anda",
+            "eggs"
           ]
         }
       ]
@@ -340,7 +421,7 @@
         },
         {
           "name": "Butter chicken",
-          "description": "Tandoori chicken in a mild butter and tomato sauce.",
+          "description": "Our chef's signature. Tandoori chicken in a velvety tomato, butter and fenugreek sauce. Mild and rich.",
           "price": 1549,
           "prep": 15,
           "station": "Curry",
@@ -349,8 +430,9 @@
             "tree_nuts"
           ],
           "tags": [
-            "halal",
             "gluten_free",
+            "halal",
+            "house_special",
             "popular"
           ],
           "aliases": [
@@ -405,13 +487,14 @@
         },
         {
           "name": "Lamb rogan josh",
-          "description": "Slow-cooked lamb in a Kashmiri chilli sauce.",
+          "description": "Kashmiri slow-braised lamb in a deep red chilli and fennel sauce. Warming rather than fiery.",
           "price": 1699,
           "prep": 15,
           "station": "Curry",
           "tags": [
+            "gluten_free",
             "halal",
-            "gluten_free"
+            "house_special"
           ],
           "aliases": [
             "rogan josh",
@@ -495,8 +578,8 @@
       "name": "Biryani",
       "items": [
         {
-          "name": "Hyderabadi biryani",
-          "description": "Dum-cooked basmati rice layered with spiced meat, with raita on the side.",
+          "name": "Hyderabadi dum biryani",
+          "description": "Our house special. Aged basmati and your choice of meat or vegetables, layered with saffron, mint and fried onions and slow-cooked under a sealed lid. Served with raita and mirchi ka salan.",
           "price": 1699,
           "prep": 20,
           "station": "Curry",
@@ -504,17 +587,47 @@
             "milk"
           ],
           "tags": [
-            "popular"
+            "popular",
+            "house_special",
+            "spicy"
           ],
           "aliases": [
             "biryani",
             "biriyani",
-            "dum biryani"
+            "briyani",
+            "hyderabadi",
+            "hyderabad biryani",
+            "hyderabadi biryani",
+            "spicy biryani"
           ],
           "groups": [
-            "protein",
-            "spice",
-            "raita"
+            "biryani-protein",
+            "spice"
+          ]
+        },
+        {
+          "name": "Lucknowi biryani",
+          "description": "Gently spiced Awadhi biryani, cooked in stock with rose water, kewra and saffron. Mild and fragrant. Served with raita.",
+          "price": 1799,
+          "prep": 20,
+          "station": "Curry",
+          "allergens": [
+            "milk",
+            "tree_nuts"
+          ],
+          "tags": [],
+          "aliases": [
+            "biryani",
+            "biriyani",
+            "briyani",
+            "lucknowi",
+            "lucknow biryani",
+            "awadhi biryani",
+            "awadhi",
+            "mild biryani"
+          ],
+          "groups": [
+            "biryani-protein"
           ]
         }
       ]

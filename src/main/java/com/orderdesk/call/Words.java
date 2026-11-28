@@ -39,7 +39,9 @@ public final class Words {
             "guess", "lot", "bit", "little", "both", "each", "all", "every", "those", "plate", "portion", "portions",
             "order", "orders", "piece", "pieces", "side", "sides", "extra", "also", "including", "include", "aswell",
             "sorry", "actually", "instead", "rather", "mean", "meant", "make", "change", "switch", "swap", "more", "one", "ones",
-            "spicy", "spice", "level", "style", "please", "hun", "mate", "sir", "maam", "dear", "boss", "bro"));
+            "spicy", "spice", "level", "style", "please", "hun", "mate", "sir", "maam", "dear", "boss", "bro", "how", "about", "what",
+            "try", "having", "go", "for", "ill", "lets", "fine", "nice", "cool", "awesome", "today", "thankyou", "size", "asked", "ask",
+            "told", "tell", "said", "say", "already", "mentioned", "earlier", "before", "again", "well"));
 
     private static final Pattern DIGITS = Pattern.compile("\\d+");
 
@@ -146,16 +148,39 @@ public final class Words {
             + "operator|representative|(get|put) me through|transfer me|manager please)\\b");
     static final Pattern STATUS = Pattern.compile("\\b((is|has) my (order|food)|my order (ready|status|done)|order status|status of (my )?order|"
             + "where is my (order|food)|wheres my (order|food)|how long (until|till|for|will) (my )?(order|food)|(is it|is the order) ready|"
-            + "already ordered|ordered (earlier|already|before)|checking on (my |an )?order|check (on )?my order|ready yet)\\b");
+            + "already ordered|ordered (earlier|already|before)|checking on (my |an )?order|check (on )?my order|ready yet|"
+            + "(my|the) (previous|other|last|earlier|first|second|older|old) orders?|is (order )?(number )?\\d{2,3} ready|"
+            + "(about|for|on) (order )?(number )?\\d{3}|order (number )?\\d{3}|orders? (status|ready))\\b");
     static final Pattern QUESTION = Pattern.compile("^(how much|whats|what is|what are|what s|whats in|what comes|what kind|which|"
             + "do you (have|do|sell|make|serve|got)|have you got|is (the|your|it|there)|are (the|your|they)|does (the|it|your)|"
-            + "can (it|you make|i get it)|how (spicy|hot|big|long)|tell me about|is it|any (vegetarian|vegan|veg))\\b");
+            + "can (it|you make|i get it)|how (spicy|hot|big|long)|tell me about|is it|any (vegetarian|vegan|veg)|"
+            + "what (do|would) you (recommend|suggest)|what \\w+ (do you have|have you got|do you do|do you make)|"
+            + "what (kinds?|types?|sorts?) of|which \\w+ do you have|what should i (get|have|order)|whats (your|the) (house|chefs?) special|"
+            + "whats good|whats popular|any (recommendations?|suggestions?|specials?))\\b|\\b(recommend|recommendation|house special|"
+            + "chefs special|specials)\\b");
     /** The caller is asking for food, so words that match nothing are probably a dish we don't have. */
     static final Pattern ORDERING = Pattern.compile("\\b(can i (get|have|order)|could i (get|have)|id like|i would like|i want|"
             + "ill (have|take|get)|give me|let me (get|have)|we want|well have|get me|lemme get)\\b");
     /** Cancelling the whole order: "forget it, cancel everything", "start over". */
     static final Pattern CANCEL_ALL = Pattern.compile("\\b((cancel|forget|scrap|remove|drop|clear|delete) (everything|it all|all of it|"
             + "the (whole |entire )?order|my order|the lot)|start (over|again)|forget (it|the whole thing))\\b");
+    /** Wanting more after the order was placed: "can I add something", "I forgot the naan". */
+    static final Pattern MORE = Pattern.compile("\\b(add|another|include|one more|more|forgot|also|as well|same order|"
+            + "can i (get|have|order)|could i (get|have)|id like|i want|actually)\\b");
+    /** "What are the options?" while choosing between dishes. */
+    static final Pattern OPTIONS = Pattern.compile("\\b(options?|choices?|what are (they|those|them|the|my)|which ones|"
+            + "difference|differ|tell me (more|about)|describe|what do you have|whats in|what is in|whats the)\\b");
+    static final Pattern BYE = Pattern.compile("\\b(bye|goodbye|good bye|thats (all|it|everything)|no thanks?|no thank you|nothing( else)?|"
+            + "thanks|thank you|im (good|done|fine)|all good|nope|no|nah|thatll be all|see you)\\b");
+    /** "I asked for", "I told you", "I already said": what follows was already ordered, not a new item. */
+    static final Pattern REMINDER = Pattern.compile("\\b(i (already )?(asked|said|told|mentioned|ordered)|i already|already (said|told|asked|ordered)|"
+            + "like i said|as i said)\\b");
+    /** "I don't want another biryani": nothing to add. */
+    static final Pattern NOT_ANOTHER = Pattern.compile("\\b(dont|do not|didnt|did not) (want|need|order|ask for) (another|more|a second|an extra|extra)\\b");
+    /** Wanting to order, without saying what yet: "can I place a new order?", "I'd like to order". */
+    static final Pattern WANT_TO_ORDER = Pattern.compile("\\b((place|make|put in|start|do) (a |an |my |another )?(new )?order|"
+            + "(new|another) order|take (my|an|a) order|(like|want|wanna|need|ready) to order|can i order|could i order|"
+            + "order (something|some food|food|takeout|takeaway|pickup|for pickup|for collection))\\b");
     static final Pattern REPEAT = Pattern.compile("\\b(repeat|say (that|it) again|come again|pardon|sorry what|what was that|"
             + "didnt (catch|hear|get) (that|it)|one more time)\\b");
     static final Pattern ASAP = Pattern.compile("\\b(asap|as soon as (possible|you can)|right (away|now)|now|soon|whenever|"

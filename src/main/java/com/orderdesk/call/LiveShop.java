@@ -75,6 +75,18 @@ class LiveShop implements Shop {
     }
 
     @Override
+    public Order amend(Conversation c, List<Cart.Line> added) {
+        String phone = c.phone != null ? c.phone : c.callerPhone;
+        Order current = orders.find(locationId, c.orderId);
+        if (current.state() == Order.State.SCHEDULED || current.state() == Order.State.PLACED) {
+            return orders.edit(locationId, OrderService.Actor.ASSISTANT, c.orderId, new OrderService.Draft(List.copyOf(c.cart), c.name, phone,
+                    c.allergyNote, current.notes(), current.requestedAt(), Order.Channel.AI_PHONE));
+        }
+        return orders.place(locationId, OrderService.Actor.ASSISTANT, new OrderService.Draft(List.copyOf(added), c.name, phone,
+                c.allergyNote, "", c.requestedAt, Order.Channel.AI_PHONE), callId);
+    }
+
+    @Override
     public List<Order> ordersFor(String phone) {
         return orders.search(locationId, phone).stream()
                 .filter(o -> o.day().equals(orders.today(locationId)) && o.state() != Order.State.CANCELLED).toList();

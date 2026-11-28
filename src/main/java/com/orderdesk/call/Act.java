@@ -23,6 +23,11 @@ public final class Act {
     public String note;
     /** The line's choices before a language-model edit, which it may list again without the caller saying them. */
     List<String> kept;
+    /**
+     * For an ADD where the caller's words fit several dishes ("a biryani" with two biryanis on the menu): the
+     * dishes to choose between. {@code itemId} is null until the caller says which.
+     */
+    public List<String> options = List.of();
     /** For an ADD by the parser: the words that named the item, so the language model's reading can be merged. */
     List<String> said = List.of();
     /** "one hot and one mild": quantities that split this ADD into lines, each with one more choice. */

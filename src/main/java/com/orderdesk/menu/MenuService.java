@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Service
 public class MenuService {
-    public static final Set<String> TAGS = Set.of("vegetarian", "vegan", "spicy", "gluten_free", "halal", "popular");
+    public static final Set<String> TAGS = Set.of("vegetarian", "vegan", "spicy", "gluten_free", "halal", "popular", "house_special");
     private static final int MAX_ALIASES = 20;
 
     private final MenuRepository repo;

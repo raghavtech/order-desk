@@ -138,7 +138,30 @@ public class OrderAgent {
             kept.add(a);
         }
         String reply = dropped.isEmpty() ? u.reply() : u.reply() + " [dropped, not said: " + String.join(", ", dropped) + "]";
-        return new Understood(u.intent(), kept, u.unknown(), u.millis(), u.prompt(), reply);
+        // The model sometimes lists real dishes as "not on the menu"; anything the menu knows is dropped from that list.
+        List<String> unknown = u.unknown().stream().filter(w -> !onMenu(lex, w) && dishLike(w)).toList();
+        return new Understood(u.intent(), kept, unknown, u.millis(), u.prompt(), reply);
+    }
+
+    /**
+     * Whether a phrase could be a dish the caller asked for. The model sometimes returns the caller's whole sentence
+     * ("Can I place a new order?") as unknown; a sentence isn't a dish.
+     */
+    static boolean dishLike(String words) {
+        String n = Words.normalize(words);
+        int count = n.isEmpty() ? 0 : n.split(" ").length;
+        return count >= 1 && count <= 4 && !words.contains("?")
+                && !n.matches(".*\\b(order|orders|can|could|would|place|want|like|please|i|my|you|your|is|are|status|ready)\\b.*");
+    }
+
+    static boolean onMenu(Lexicon lex, String words) {
+        List<String> t = Words.tokens(words);
+        for (int i = 0; i < t.size(); i++) {
+            if (!lex.match(t, i).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A choice the line already had, repeated in a "change" that lists the line's whole set. */

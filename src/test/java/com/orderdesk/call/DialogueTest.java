@@ -32,7 +32,7 @@ class DialogueTest {
     void aWholeOrder() {
         assertThat(say("hi can I get two chicken tikka one hot one mild and a garlic naan"))
                 .isEqualTo("1 chicken tikka, hot, 1 chicken tikka, mild and 1 garlic naan. Anything else?");
-        assertThat(say("and a tikka masala")).isEqualTo("Which protein would you like for the tikka masala? Chicken, lamb, paneer, prawn or mixed vegetable.");
+        assertThat(say("and a tikka masala")).isEqualTo("Which protein would you like for the tikka masala? Chicken, lamb, goat, paneer, prawn or mixed vegetable.");
         assertThat(say("lamb")).isEqualTo("Which spice level would you like for the tikka masala? Mild, medium, hot or extra hot.");
         assertThat(say("medium please")).isEqualTo("1 tikka masala, lamb, medium. Anything else?");
         assertThat(say("no that's all")).isEqualTo("What name should I put the order under?");
@@ -128,5 +128,42 @@ class DialogueTest {
                 i.stationId(), i.allergens(), i.tags(), i.aliases(), false, i.availableFrom(), i.availableUntil(), i.sort(), i.groupIds())
                 : i).toList();
         return new com.orderdesk.menu.Menu(m.stations(), m.categories(), items, m.groups());
+    }
+
+    @Test
+    void statusOfASpecificOrderNumber() {
+        for (String item : new String[] {"a mango lassi", "a kulfi", "a samosa"}) {
+            c = new Conversation();
+            c.callerPhone = "+15552013344";
+            say(item + ", that's all");
+            say("Sam");
+            say("yes");
+            say("no");
+            say("asap");
+            say("yes");
+        }
+        c = new Conversation();
+        c.callerPhone = "+15552013344";
+        assertThat(say("is my order ready?")).startsWith("Order 101 is in the queue").contains("Order 102").contains("Order 103");
+        assertThat(say("is my previous order like 102 ready?")).isEqualTo("Order 102 is in the queue, and should be ready at 6:05 PM. Anything else?");
+        assertThat(say("I'm asking about 101")).startsWith("Order 101 is in the queue");
+        assertThat(say("what about order one oh three")).startsWith("Order 103 is in the queue");
+        assertThat(say("and 109?")).startsWith("Sorry, I can't find an order 109 today.");
+    }
+
+    @Test
+    void wantingToOrderIsNotADish() {
+        assertThat(say("Can I place a new order?")).isEqualTo("Of course. What would you like to order?");
+        assertThat(say("I'd like to order for pickup")).isEqualTo("Of course. What would you like to order?");
+        assertThat(c.misses).isZero();
+        assertThat(say("two garlic naan")).isEqualTo("2 garlic naan. Anything else?");
+    }
+
+    @Test
+    void theModelCantCallASentenceADish() {
+        assertThat(OrderAgent.dishLike("Can I place a new order?")).isFalse();
+        assertThat(OrderAgent.dishLike("status of my order")).isFalse();
+        assertThat(OrderAgent.dishLike("lamb chops")).isTrue();
+        assertThat(OrderAgent.dishLike("fish and chips")).isTrue();
     }
 }

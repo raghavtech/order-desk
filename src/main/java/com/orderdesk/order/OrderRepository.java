@@ -39,16 +39,33 @@ public class OrderRepository {
                    String modifiers, long lineTotalCents, String note, String stationId, String stationName,
                    String allergens, int prepMinutes) {}
 
-    /** Today's next order number, from 101. Runs inside the placing transaction. */
+    /**
+     * Today's next order number, from 101. Numbers start again each day, but skip any number an unfinished order
+     * from an earlier day still has, so no two orders on the board or the kitchen display share one. Runs inside the
+     * placing transaction.
+     */
     public int nextNumber(String locationId, String day) {
-        int n = db.sql("UPDATE order_counter SET last_number = last_number + 1 WHERE location_id = ? AND day = ?")
-                .params(locationId, day).update();
-        if (n == 0) {
-            db.sql("INSERT INTO order_counter (location_id, day, last_number) VALUES (?, ?, 101)").params(locationId, day).update();
-            return 101;
+        java.util.Set<Integer> taken = new java.util.HashSet<>(db.sql("""
+                SELECT number FROM orders WHERE location_id = ? AND day <> ?
+                AND state IN ('SCHEDULED', 'PLACED', 'IN_PROGRESS', 'READY')""").params(locationId, day).query(Integer.class).list());
+        Integer last = db.sql("SELECT last_number FROM order_counter WHERE location_id = ? AND day = ?").params(locationId, day)
+                .query(Integer.class).optional().orElse(null);
+        int next = last == null ? 101 : last + 1;
+        while (taken.contains(next)) {
+            next++;
         }
-        return db.sql("SELECT last_number FROM order_counter WHERE location_id = ? AND day = ?").params(locationId, day)
-                .query(Integer.class).single();
+        if (next > 999) {
+            next = 101;
+            while (taken.contains(next)) {
+                next++;
+            }
+        }
+        if (last == null) {
+            db.sql("INSERT INTO order_counter (location_id, day, last_number) VALUES (?, ?, ?)").params(locationId, day, next).update();
+        } else {
+            db.sql("UPDATE order_counter SET last_number = ? WHERE location_id = ? AND day = ?").params(next, locationId, day).update();
+        }
+        return next;
     }
 
     public void insert(String locationId, Order o) {

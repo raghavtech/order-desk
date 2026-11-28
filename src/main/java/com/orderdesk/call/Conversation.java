@@ -49,6 +49,12 @@ public class Conversation {
     /** Utterances in a row that weren't understood. Two hand the call to a person. */
     public int misses;
     public String lastSaid;
+    /** The last turn was about an order's status, so a bare number next ("I'm asking about 103") is another one. */
+    public boolean talkingStatus;
+    /** Adding to an order already placed on this call. */
+    public boolean amending;
+    /** A dish the caller wants, waiting for them to say which one ("Which biryani would you like?"). */
+    public Act choosing;
     /** The item the caller just asked about, for "I'll take one". */
     public String mentioned;
     public String orderId;

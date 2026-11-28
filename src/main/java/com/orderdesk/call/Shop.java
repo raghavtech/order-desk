@@ -31,6 +31,12 @@ public interface Shop {
 
     Order place(Conversation c);
 
+    /**
+     * Replaces the order placed earlier on this call with the conversation's cart. If the kitchen has already started
+     * it, the cart's new lines go in a separate order instead. Returns the order now holding the additions.
+     */
+    Order amend(Conversation c, List<com.orderdesk.order.Cart.Line> added);
+
     /** Today's orders for this phone number, newest first. */
     List<Order> ordersFor(String phone);
 

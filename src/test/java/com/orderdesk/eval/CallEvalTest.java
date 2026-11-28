@@ -15,6 +15,7 @@ class CallEvalTest {
         });
         System.out.printf("Parser alone: %d/%d passed, exact cart %.0f%%, line F1 %.2f%n", r.summary().passed(), r.summary().cases(),
                 100 * r.summary().exactCart(), r.summary().lineF1());
-        assertThat(r.summary().cases()).isEqualTo(30);
+        assertThat(r.summary().cases()).isEqualTo(39);
+        assertThat(r.summary().exactCart()).isGreaterThanOrEqualTo(0.9);
     }
 }

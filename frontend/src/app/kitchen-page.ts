@@ -90,7 +90,7 @@ const STATION_KEY = 'orderdesk.kds.station';
             <span>{{ clock(o.promisedAt) }}</span>
             @if (o.state !== 'SCHEDULED') { <span class="timer" [class]="timerClass(o)">{{ timer(o) }}</span> }
           </div>
-          <div class="who"><span>{{ o.customerName }}</span><span>{{ channelLabels[o.channel] }}</span></div>
+          <div class="who"><span>{{ o.customerName }}</span><span>{{ channelLabels[o.channel] }}@if (o.placedAt < startOfToday()) { · yesterday }</span></div>
           @if (o.allergyNote) { <div class="allergy" role="note">⚠ {{ o.allergyNote.toUpperCase() }}</div> }
           <ul>
             @for (l of o.lines; track l.id) {
@@ -216,6 +216,12 @@ export class KitchenPage {
   timerClass(o: Order) {
     const left = o.promisedAt - this.now();
     return left < 0 ? 'timer late' : left <= 3 * 60_000 ? 'timer close' : 'timer ok';
+  }
+
+  startOfToday() {
+    const d = new Date(this.now());
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
   }
 
   isHot(name: string) {

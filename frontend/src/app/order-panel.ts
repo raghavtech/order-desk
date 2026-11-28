@@ -124,10 +124,20 @@ export class OrderPanel {
   readonly open = computed(() => ['SCHEDULED', 'PLACED', 'IN_PROGRESS'].includes(this.order()?.state ?? ''));
 
   constructor() {
+    // The order clicked is always loaded...
     effect(() => {
       const id = this.orderId();
+      untracked(() => {
+        this.order.set(null);
+        this.error.set(null);
+        void this.load(id);
+      });
+    });
+    // ...and reloaded when someone else changes it.
+    effect(() => {
       const last = this.live.lastOrder();
-      if (!last || last.id === id) untracked(() => void this.load(id));
+      const id = untracked(() => this.orderId());
+      if (last && last.id === id) untracked(() => void this.load(id));
     });
   }
 

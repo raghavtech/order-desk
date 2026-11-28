@@ -82,6 +82,14 @@ public class TestShop implements Shop {
         return o;
     }
 
+    /** Replaces the last order placed, as the real shop does while the kitchen hasn't started it. */
+    @Override
+    public Order amend(Conversation c, List<Cart.Line> added) {
+        Order old = placed.remove(placed.size() - 1);
+        nextNumber = old.number();
+        return place(c);
+    }
+
     @Override
     public List<Order> ordersFor(String phone) {
         List<Order> mine = new ArrayList<>(placed.stream().filter(o -> phone.equals(o.phone())).toList());

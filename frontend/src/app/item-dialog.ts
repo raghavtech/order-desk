@@ -3,6 +3,7 @@ import { ItemInput, Menu, MenuApi, MenuItem, Vocabulary, errorMessage, hhmm, min
 
 const TAG_LABELS: Record<string, string> = {
   vegetarian: 'Vegetarian', vegan: 'Vegan', spicy: 'Spicy', gluten_free: 'Gluten-free', halal: 'Halal', popular: 'Popular',
+  house_special: 'House special (the assistant recommends it)',
 };
 
 /** Adds or edits a menu item. Opened by the menu page with an item, or with null to add one. */
