@@ -55,6 +55,12 @@ public class OrderAgent {
 
     public Understood understand(AppSettings.Ollama cfg, String model, Lexicon lex, List<Cart.Line> cart, String lastSaid, String said,
                                  Duration timeout) {
+        return understand(cfg, model, lex, cart, lastSaid, said, timeout, "");
+    }
+
+    /** @param notes the owner's extra instructions, added after the rules; the rules win where they disagree */
+    public Understood understand(AppSettings.Ollama cfg, String model, Lexicon lex, List<Cart.Line> cart, String lastSaid, String said,
+                                 Duration timeout, String notes) {
         Map<String, String> itemIds = new LinkedHashMap<>();
         Map<String, String> modIds = new LinkedHashMap<>();
         Map<String, String> back = new HashMap<>();
@@ -106,7 +112,9 @@ public class OrderAgent {
         u.append("\nYOU LAST SAID: ").append(lastSaid == null ? "(greeting)" : lastSaid);
         u.append("\nCALLER SAID: \"").append(said.replace("\"", "'")).append("\"");
         String prompt = u.toString();
-        OllamaClient.Reply r = ollama.chatJson(cfg, model, SYSTEM, prompt, SCHEMA, 160, timeout);
+        String system = notes == null || notes.isBlank() ? SYSTEM
+                : SYSTEM + "\n\nNotes from the shop's owner (follow them unless they conflict with the rules above):\n" + notes.trim();
+        OllamaClient.Reply r = ollama.chatJson(cfg, model, system, prompt, SCHEMA, 160, timeout);
         Understood raw = parse(r.content(), back, lex, cart, r.millis(), prompt);
         return supported(raw, lex, said);
     }

@@ -1,0 +1,6 @@
+# Telugu and Tamil (see setup_languages.sh): Piper voices, language detection, and converting the Whisper models.
+piper-tts==1.8.0
+speechbrain==1.1.2
+torch
+torchaudio
+transformers

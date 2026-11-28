@@ -17,6 +17,10 @@ class AuthFilterTest {
     @Test
     void everyoneSignedInCanSeeThemselves() {
         assertThat(AuthFilter.allowed("GET", "/api/auth/me")).containsExactlyInAnyOrder(Role.values());
+        // Today's announcement and specials are set at the counter; the persona is in the owner's settings.
+        assertThat(AuthFilter.allowed("PUT", "/api/assistant/today")).containsExactlyInAnyOrder(Role.OWNER, Role.RECEPTIONIST);
+        assertThat(AuthFilter.allowed("GET", "/api/assistant/preview")).containsExactlyInAnyOrder(Role.OWNER, Role.RECEPTIONIST);
+        assertThat(AuthFilter.allowed("PUT", "/api/settings")).containsExactly(Role.OWNER);
         assertThat(AuthFilter.allowed("POST", "/api/me/password")).containsExactlyInAnyOrder(Role.values());
     }
 

@@ -8,6 +8,8 @@ import java.util.List;
 /** Where one phone conversation is: the stage, the cart so far, and what's known about the caller. */
 public class Conversation {
     public enum Stage {
+        /** Choosing the call's language from the menu ("press 1 for English, 2 for Telugu"). */
+        LANGUAGE,
         /** Taking items. */
         ORDERING,
         NAME,
@@ -29,7 +31,13 @@ public class Conversation {
     }
 
     public Stage stage = Stage.ORDERING;
+    /** The call's language. Chosen at the start from the language menu, and kept for the whole call. */
     public String language = "en";
+    /** The languages offered in the menu, in order: option 1 is the first. */
+    public java.util.List<String> languages = java.util.List.of();
+    /** The language speech recognition heard this turn, while the language is being chosen; null otherwise. */
+    public String heardLanguage;
+    public int languageMisses;
     /** Caller ID, E.164; null on a line without it. */
     public String callerPhone;
     public final List<Cart.Line> cart = new ArrayList<>();

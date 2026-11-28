@@ -13,6 +13,7 @@ import { BoardPage } from './board-page';
 import { OrderEntryPage } from './order-entry-page';
 import { KitchenPage } from './kitchen-page';
 import { TestLinePage } from './test-line-page';
+import { AssistantPage } from './assistant-page';
 import { CallsPage } from './calls-page';
 import { EvalPage } from './eval-page';
 
@@ -61,6 +62,7 @@ export const routes: Routes = [
   { path: 'kitchen', component: KitchenPage, canActivate: [need('any')], title: 'Kitchen · Order Desk' },
   { path: 'menu', component: MenuPage, canActivate: [need('front')], title: 'Menu · Order Desk' },
   { path: 'test-line', component: TestLinePage, canActivate: [need('front')], title: 'Test line · Order Desk' },
+  { path: 'assistant', component: AssistantPage, canActivate: [need('front')], title: 'Phone assistant · Order Desk' },
   { path: 'calls', component: CallsPage, canActivate: [need('owner')], title: 'Calls · Order Desk' },
   { path: 'calls/:id', component: CallsPage, canActivate: [need('owner')], title: 'Call · Order Desk' },
   { path: 'eval', component: EvalPage, canActivate: [need('owner')], title: 'Evaluation · Order Desk' },

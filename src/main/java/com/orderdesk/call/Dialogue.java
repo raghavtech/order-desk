@@ -25,20 +25,227 @@ public class Dialogue {
     public record Reply(String text, Effect effect, String path, List<String> trace, long modelMillis) {}
 
     private final Shop shop;
-    private final Phrases say;
+    private final Phrases english;
+    /** The phrases for the call's language; set at each turn, since a call can change language. */
+    private Phrases say;
+    /** The caller's own words this turn, before any translation, for notes the kitchen reads (allergies). */
+    private String original = "";
     private final OrderParser parser;
 
     public Dialogue(Shop shop, Phrases phrases) {
         this.shop = shop;
+        this.english = phrases;
         this.say = phrases;
         this.parser = new OrderParser(shop.lexicon());
     }
 
+    private Phrases phrases(Conversation c) {
+        return phrases(c.language);
+    }
+
+    /** The phrases for a language, in the owner's style: name, tone and their own greeting and goodbye. */
+    private Phrases phrases(String language) {
+        Phrases p = "en".equals(language) || language == null ? english : Phrases.of(language);
+        return p.styled(Style.of(shop.assistant(), language == null ? "en" : language));
+    }
+
     public String greet(Conversation c) {
+        say = phrases(c);
+        com.orderdesk.config.OpeningHours hours = shop.hours();
+        if (hours.enabled() && !hours.openAt(shop.now())) {
+            return said(c, closed(c, hours));
+        }
         if (c.callerPhone != null) {
             shop.customerName(c.callerPhone).ifPresent(n -> c.suggestedName = n);
         }
-        return said(c, say.greeting(shop.name(), shop.recording()));
+        return said(c, openGreeting(c));
+    }
+
+    /** The greeting during opening hours: the language menu, or the welcome in the call's language. */
+    public String openGreeting(Conversation c) {
+        say = phrases(c);
+        if (c.stage == Conversation.Stage.LANGUAGE) {
+            return languageMenu(c);
+        }
+        return say.opening(shop.name()) + " " + welcome();
+    }
+
+    /** What a caller hears once they've chosen this language from the menu. */
+    public String welcomeIn(String language) {
+        say = phrases(language);
+        return welcome();
+    }
+
+    /** What a caller hears outside opening hours. Ends the conversation. */
+    public String closedMessage(Conversation c) {
+        say = phrases(c);
+        return closed(c, shop.hours());
+    }
+
+    /** The goodbye in a language. */
+    public String goodbyeIn(String language) {
+        return phrases(language).goodbye(shop.name());
+    }
+
+    /** Who's speaking and the recording notice, then today's announcement and specials, then "What can I get for you?" */
+    private String welcome() {
+        StringBuilder b = new StringBuilder(say.intro(shop.recording()));
+        String date = shopDate().toString();
+        String language = languageOf(say);
+        String announcement = shop.today().announcementFor(language, date);
+        if (!announcement.isEmpty()) {
+            b.append(' ').append(announcement.matches(".*[.!?।]$") ? announcement : announcement + ".");
+        }
+        List<String> specials = todaysSpecials();
+        if (shop.assistant().specialsInGreeting && !specials.isEmpty()) {
+            b.append(' ').append(say.todaysSpecials(specials.stream().map(id -> lower(shop.lexicon().item(id).name())).toList()));
+        }
+        return b.append(' ').append(say.askOrder()).toString();
+    }
+
+    /** The shop's date by its own clock. */
+    private java.time.LocalDate shopDate() {
+        return java.time.Instant.ofEpochMilli(shop.now()).atZone(shop.zone()).toLocalDate();
+    }
+
+    private static String languageOf(Phrases p) {
+        return p instanceof PhrasesTe ? "te" : p instanceof PhrasesTa ? "ta" : "en";
+    }
+
+    /** Today's specials that are on the menu and not sold out. */
+    private List<String> todaysSpecials() {
+        String date = shopDate().toString();
+        return shop.today().specialsOn(date).stream().filter(id -> {
+            Menu.Item i = shop.lexicon().item(id);
+            return i != null && i.available();
+        }).toList();
+    }
+
+    /** Outside opening hours: the closed message in each language on offer, and the call ends. */
+    private String closed(Conversation c, com.orderdesk.config.OpeningHours hours) {
+        c.stage = Conversation.Stage.ENDED;
+        trace("closed: outside opening hours");
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(shop.now()), shop.zone());
+        java.time.ZonedDateTime next = hours.nextOpening(shop.now());
+        StringBuilder b = new StringBuilder(say.opening(shop.name()));
+        List<String> languages = new ArrayList<>(c.languages.isEmpty() ? List.of(c.language) : c.languages);
+        languages.remove(c.language);
+        languages.add(0, c.language);
+        for (String l : languages) {
+            Phrases p = phrases(l);
+            b.append(' ').append(p.closed(shop.name(), next == null ? null : p.opensAt(next, now)));
+        }
+        return b.toString();
+    }
+
+    /** "Thanks for calling. For English, press or say 1. తెలుగు కోసం 2 నొక్కండి…": each option in its own language. */
+    private String languageMenu(Conversation c) {
+        StringBuilder b = new StringBuilder(say.languageIntro(shop.name(), shop.recording()));
+        for (int i = 0; i < c.languages.size(); i++) {
+            b.append(' ').append(Phrases.of(c.languages.get(i)).languageOption(i + 1));
+        }
+        return b.toString();
+    }
+
+    private String languageOptions(Conversation c) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < c.languages.size(); i++) {
+            b.append(i == 0 ? "" : " ").append(Phrases.of(c.languages.get(i)).languageOption(i + 1));
+        }
+        return b.toString();
+    }
+
+    /** Language names as callers say them, in any of the three scripts, romanized. */
+    private static final java.util.Map<String, String> LANGUAGE_NAMES = languageNames();
+
+    private static java.util.Map<String, String> languageNames() {
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        String[][] names = {
+                {"en", "english", "ఇంగ్లీష్", "ఇంగ్లిష్", "ஆங்கிலம்", "இங்கிலீஷ்"},
+                {"te", "telugu", "తెలుగు", "தெலுங்கு"},
+                {"ta", "tamil", "తమిళం", "తమిళ్", "தமிழ்"}};
+        for (String[] n : names) {
+            for (int i = 1; i < n.length; i++) {
+                m.put(Words.normalize(Indic.romanize(n[i])), n[0]);
+            }
+        }
+        return m;
+    }
+
+    /** Numbers 1 to 9 as said in English, Telugu or Tamil. */
+    private static Integer optionNumber(String word) {
+        Integer n = Words.number(word);
+        if (n != null) {
+            return n;
+        }
+        for (Gloss g : List.of(Gloss.of("te"), Gloss.of("ta"))) {
+            String e = g.english(word, null);
+            if (e.matches("\\d")) {
+                return Integer.parseInt(e);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The caller picks the call's language: a key or a number said ("2", "రెండు"), or the language's name. A caller
+     * who goes straight into an order gets the language it was said in. The language then stays for the whole call.
+     */
+    private String chooseLanguage(Conversation c, String text, Effect[] effect) {
+        path.get()[0] = "rules";
+        String chosen = null;
+        List<String> words = Words.tokens(Indic.romanize(text));
+        for (String w : words) {
+            String byName = LANGUAGE_NAMES.get(w);
+            if (byName == null && w.length() >= 5) {
+                // Said before the language is known, a name can come back slightly wrong: "Pelugu".
+                for (var e : LANGUAGE_NAMES.entrySet()) {
+                    if (e.getKey().length() >= 5 && Words.distance(Indic.soundKey(w), Indic.soundKey(e.getKey()), 1) <= 1) {
+                        byName = e.getValue();
+                        break;
+                    }
+                }
+            }
+            if (byName != null && c.languages.contains(byName)) {
+                chosen = byName;
+                break;
+            }
+        }
+        if (chosen == null && !words.isEmpty() && words.size() <= 3) {
+            for (String w : text.trim().split("[\\s,.!?]+")) {
+                Integer n = w.isEmpty() ? null : optionNumber(Words.normalize(Indic.romanize(w)).replace(" ", ""));
+                if (n != null && n >= 1 && n <= c.languages.size()) {
+                    chosen = c.languages.get(n - 1);
+                    break;
+                }
+            }
+        }
+        boolean ordering = false;
+        if (chosen == null && words.size() > 3) {
+            // Straight into an order: the language it was said in.
+            String heard = Indic.language(text) != null ? Indic.language(text) : c.heardLanguage;
+            if (heard != null && c.languages.contains(heard)) {
+                chosen = heard;
+                ordering = true;
+            }
+        }
+        if (chosen == null) {
+            if (++c.languageMisses < 2) {
+                trace("no language chosen");
+                return say.languageAgain() + " " + languageOptions(c);
+            }
+            chosen = c.language;
+            trace("no language chosen twice: keeping " + chosen);
+        }
+        c.language = chosen;
+        c.stage = Conversation.Stage.ORDERING;
+        say = phrases(c);
+        trace("language: " + chosen);
+        if (!ordering) {
+            return welcome();
+        }
+        Gloss gloss = Gloss.of(chosen);
+        return ordering(c, gloss == null ? text : gloss.english(text, shop.lexicon()), effect);
     }
 
     private final ThreadLocal<List<String>> trace = ThreadLocal.withInitial(ArrayList::new);
@@ -50,7 +257,15 @@ public class Dialogue {
         path.get()[0] = "none";
         modelMillis.get()[0] = 0;
         Effect[] effect = {Effect.NONE};
-        String reply = route(c, text == null ? "" : text.trim(), effect);
+        say = phrases(c);
+        text = text == null ? "" : text.trim();
+        original = text;
+        Gloss gloss = Gloss.of(Indic.language(text) != null ? Indic.language(text) : c.language);
+        if (gloss != null && !text.isEmpty() && c.stage != Conversation.Stage.LANGUAGE) {
+            text = gloss.english(text, shop.lexicon(), c.stage != Conversation.Stage.NAME);
+            trace("read as: " + text);
+        }
+        String reply = route(c, text, effect);
         return new Reply(said(c, reply), effect[0], path.get()[0], List.copyOf(trace.get()), modelMillis.get()[0]);
     }
 
@@ -60,6 +275,9 @@ public class Dialogue {
         }
         if (c.stage == Conversation.Stage.HANDOFF) {
             return say.handoffWaiting();
+        }
+        if (c.stage == Conversation.Stage.LANGUAGE) {
+            return chooseLanguage(c, text, effect);
         }
         String n = Words.normalize(text);
         if (n.isEmpty()) {
@@ -327,7 +545,7 @@ public class Dialogue {
 
     private String dishWithPrice(String itemId) {
         Menu.Item i = shop.lexicon().item(itemId);
-        return lower(i.name()) + ", " + shop.money(i.priceCents());
+        return lower(i.name()) + ", " + say.money(shop.money(i.priceCents()));
     }
 
     private static final java.util.regex.Pattern TIME_WORDS = java.util.regex.Pattern.compile(
@@ -417,7 +635,7 @@ public class Dialogue {
                     if (pr.code().equals("TOO_MANY_CHOICES")) {
                         List<String> keep = line.modifierIds().stream().filter(m -> !shop.lexicon().modifier(m).groupId().equals(g.id())).toList();
                         c.cart.set(pr.line(), new Cart.Line(line.itemId(), line.qty(), keep, line.note()));
-                        return say.tooMany(g.name(), itemName, g.maxChoices()) + " " + Phrases.capitalize(Phrases.or(options)) + ".";
+                        return say.tooMany(g.name(), itemName, g.maxChoices()) + " " + say.orList(options) + ".";
                     }
                     String which = c.cart.stream().filter(l -> l.itemId().equals(line.itemId())).count() > 1
                             ? line.qty() + " " + itemName + (line.modifierIds().isEmpty() ? "" : " " + choices(line)) : itemName;
@@ -552,7 +770,8 @@ public class Dialogue {
         if (Words.NONE.matcher(n).find() && Allergens.mentionedIn(text).isEmpty() && !n.contains("allergic")) {
             c.allergyNote = "";
         } else {
-            String note = text.trim().replaceAll("(?i)^(yes|yeah|yep)[,.]?\\s*", "").replaceAll("[.]+$", "");
+            // The kitchen reads the caller's own words, not the translation the parser used.
+            String note = (Indic.language(original) != null ? original : text).trim().replaceAll("(?i)^(yes|yeah|yep)[,.]?\\s*", "").replaceAll("[.]+$", "");
             c.allergyNote = note.length() > 300 ? note.substring(0, 300) : note;
             trace("allergy: " + c.allergyNote);
         }
@@ -563,6 +782,16 @@ public class Dialogue {
         path.get()[0] = "rules";
         String n = Words.normalize(text);
         Long t = Spoken.time(text, shop.now(), shop.zone());
+        com.orderdesk.config.OpeningHours hours = shop.hours();
+        if (t != null && hours.enabled() && !hours.openAt(t)) {
+            // A pickup time when the shop is shut: say when it closes and ask again.
+            com.orderdesk.config.OpeningHours.Spell spell = hours.current(shop.now());
+            trace("pickup time outside opening hours");
+            if (spell != null) {
+                return say.afterClosing(say.time(spell.closes().toInstant().toEpochMilli(), shop.zone()));
+            }
+            return say.badTime();
+        }
         if (t != null) {
             c.requestedAt = t;
         } else if (Words.ASAP.matcher(n).find() || Words.yes(text)) {
@@ -597,7 +826,7 @@ public class Dialogue {
         List<String> lines = c.cart.stream().map(this::describe).toList();
         List<String> warnings = priced.warnings().stream().map(Cart.AllergyWarning::message).distinct().toList();
         trace("read back: total " + priced.totalCents() + ", ready " + say.time(q.promisedAt(), shop.zone()));
-        return prefix + say.readBack(lines, c.allergyNote, warnings, shop.money(priced.totalCents()),
+        return prefix + say.readBack(lines, c.allergyNote, warnings, say.money(shop.money(priced.totalCents())),
                 say.time(q.promisedAt(), shop.zone()), c.requestedAt == null);
     }
 
@@ -800,7 +1029,31 @@ public class Dialogue {
             return say.address(shop.address());
         }
         if (q.topic().equals("hours")) {
-            return say.notSure();
+            com.orderdesk.config.OpeningHours hours = shop.hours();
+            if (!hours.enabled()) {
+                return say.notSure();
+            }
+            com.orderdesk.config.OpeningHours.Spell spell = hours.current(shop.now());
+            if (spell == null) {
+                spell = hours.on(shopDate());
+            }
+            java.time.ZonedDateTime now = java.time.ZonedDateTime.ofInstant(java.time.Instant.ofEpochMilli(shop.now()), shop.zone());
+            if (spell == null || spell.closes().isBefore(now)) {
+                java.time.ZonedDateTime next = hours.nextOpening(shop.now());
+                return say.closedToday(next == null ? null : say.opensAt(next, now));
+            }
+            return say.hoursToday(say.time(spell.opens().toInstant().toEpochMilli(), shop.zone()),
+                    say.time(spell.closes().toInstant().toEpochMilli(), shop.zone()));
+        }
+        if (q.topic().equals("recommend") && !todaysSpecials().isEmpty()) {
+            List<String> today = todaysSpecials();
+            c.mentioned = today.size() == 1 ? today.get(0) : null;
+            trace("today's specials");
+            return say.recommendToday(today.stream().map(id -> {
+                Menu.Item i = shop.lexicon().item(id);
+                String b = brief(i.description());
+                return lower(i.name()) + (b.isEmpty() ? "" : ", " + b);
+            }).toList());
         }
         if (q.topic().equals("recommend")) {
             List<Menu.Item> specials = shop.lexicon().menu.items().stream().filter(Menu.Item::available)
@@ -835,13 +1088,13 @@ public class Dialogue {
             return say.soldOut(name);
         }
         return switch (q.topic()) {
-            case "price" -> say.price(name, shop.money(item.priceCents()));
+            case "price" -> say.price(name, say.money(shop.money(item.priceCents())));
             case "allergens" -> say.contains(name, item.allergens().stream().map(a -> lower(Allergens.NAMES.getOrDefault(a, a))).toList());
             case "vegetarian" -> say.vegetarian(name, item.tags().contains("vegetarian"), item.tags().contains("vegan"));
             case "spice" -> say.spice(name, item.tags().contains("spicy"),
                     item.groupIds().stream().anyMatch(g -> shop.lexicon().group(g) != null && shop.lexicon().group(g).name().toLowerCase().contains("spice")));
-            case "have" -> say.haveIt(name, shop.money(item.priceCents()));
-            default -> say.describe(name, item.description(), shop.money(item.priceCents()));
+            case "have" -> say.haveIt(name, say.money(shop.money(item.priceCents())));
+            default -> say.describe(name, item.description(), say.money(shop.money(item.priceCents())));
         };
     }
 

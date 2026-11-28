@@ -21,5 +21,8 @@ public final class Language {
 
     public static final List<String> CODES = List.copyOf(NAMES.keySet());
 
+    /** The languages the phone assistant can speak today, in menu order. The others are coming. */
+    public static final List<String> READY = List.of("en", "te", "ta");
+
     private Language() {}
 }

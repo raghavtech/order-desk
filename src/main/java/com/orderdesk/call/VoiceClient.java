@@ -45,6 +45,10 @@ public class VoiceClient {
         }
 
         static boolean shortAnswer(String text) {
+            Gloss gloss = Gloss.of(Indic.language(text));
+            if (gloss != null) {
+                text = gloss.english(text, null);
+            }
             String n = Words.normalize(text);
             return n.split(" ").length <= 3 && (Words.yes(text) || Words.no(text) || Words.matches(Words.DONE, text)
                     || Words.matches(Words.ASAP, text) || Words.matches(Words.NONE, text));
@@ -77,7 +81,18 @@ public class VoiceClient {
      * @param vocabulary words to expect, such as the menu's dish names, which help recognition
      */
     public Heard transcribe(AppSettings.Phone cfg, byte[] audio, String contentType, String language, String vocabulary) {
-        String q = "?language=" + URLEncoder.encode(language, StandardCharsets.UTF_8);
+        return transcribe(cfg, audio, contentType, language, List.of(language), vocabulary);
+    }
+
+    /**
+     * @param language  the call's language so far
+     * @param languages the languages the shop has turned on; with more than one, the voice service detects which one
+     *                  was spoken, and {@link Heard#language()} says which
+     */
+    public Heard transcribe(AppSettings.Phone cfg, byte[] audio, String contentType, String language, List<String> languages,
+                            String vocabulary) {
+        String q = "?language=" + URLEncoder.encode(language, StandardCharsets.UTF_8)
+                + "&languages=" + URLEncoder.encode(String.join(",", languages), StandardCharsets.UTF_8);
         HttpRequest req = HttpRequest.newBuilder(uri(cfg, "/stt" + q)).timeout(Duration.ofSeconds(30))
                 .header("Content-Type", contentType == null ? "application/octet-stream" : contentType)
                 .header("X-Vocabulary", URLEncoder.encode(vocabulary == null ? "" : vocabulary, StandardCharsets.UTF_8))
@@ -89,9 +104,22 @@ public class VoiceClient {
     }
 
     public byte[] speak(AppSettings.Phone cfg, String text) {
+        return speak(cfg, text, "en");
+    }
+
+    /** The voice for a language: the English voice, or the one chosen for that language. */
+    public static String voiceFor(AppSettings.Phone cfg, String language) {
+        if (language == null || language.equals("en")) {
+            return cfg.voice;
+        }
+        String v = cfg.voices.get(language);
+        return v != null && !v.isBlank() ? v : AppSettings.Phone.DEFAULT_VOICES.getOrDefault(language, cfg.voice);
+    }
+
+    public byte[] speak(AppSettings.Phone cfg, String text, String language) {
         HttpRequest req = HttpRequest.newBuilder(uri(cfg, "/tts")).timeout(Duration.ofSeconds(30))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(Json.write(Map.of("text", speakable(text), "voice", cfg.voice,
+                .POST(HttpRequest.BodyPublishers.ofString(Json.write(Map.of("text", speakable(text), "voice", voiceFor(cfg, language),
                         "speed", cfg.voiceSpeed)))).build();
         return send(req, HttpResponse.BodyHandlers.ofByteArray());
     }
@@ -103,12 +131,12 @@ public class VoiceClient {
     public static List<String> parts(String text) {
         List<String> out = new ArrayList<>();
         StringBuilder current = new StringBuilder();
-        for (String s : text.strip().split("(?<=[.!?])\\s+(?=[\"A-Z0-9$])")) {
+        for (String s : text.strip().split("(?<=[.!?])\\s+(?=[\"A-Z0-9$\\p{IsTelugu}\\p{IsTamil}])")) {
             if (!current.isEmpty()) {
                 current.append(' ');
             }
             current.append(s);
-            if (current.length() >= 25) {
+            if (current.length() >= 25 || nextChangesScript(text, s)) {
                 out.add(current.toString());
                 current.setLength(0);
             }
@@ -121,6 +149,30 @@ public class VoiceClient {
             }
         }
         return out;
+    }
+
+    /** Whether the sentence after this one is in another script, so it's spoken separately, in its own voice. */
+    private static boolean nextChangesScript(String text, String sentence) {
+        int at = text.indexOf(sentence);
+        String rest = at < 0 ? "" : text.substring(at + sentence.length()).strip();
+        if (rest.isEmpty()) {
+            return false;
+        }
+        String next = rest.split("(?<=[.!?])\\s+", 2)[0];
+        return !java.util.Objects.equals(Indic.language(sentence), Indic.language(next));
+    }
+
+    /**
+     * The language to speak a sentence in: Telugu or Tamil if it's written in that script, else the call's language.
+     * The language menu has a sentence in each language; everything else is all in the call's language.
+     */
+    public static String languageOf(String sentence, String callLanguage) {
+        String script = Indic.language(sentence);
+        if (script != null) {
+            return script;
+        }
+        // The English line of the menu, when the shop greets in another language.
+        return sentence.startsWith("For English, press") ? "en" : callLanguage;
     }
 
     /** Order numbers and the last digits of a phone number are read digit by digit, the way a person says them. */

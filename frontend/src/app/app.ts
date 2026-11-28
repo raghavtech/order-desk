@@ -21,6 +21,7 @@ const ICONS: Record<string, string> = {
   settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
   system: 'M4 5h16v10H4zM9 19h6M12 15v4',
   account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7',
+  assistant: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6',
 };
 
 interface NavLink {
@@ -94,6 +95,7 @@ export class App {
     { path: '/orders/new', label: 'New order', icon: 'add' },
     { path: '/menu', label: 'Menu', icon: 'menu' },
     { path: '/test-line', label: 'Test line', icon: 'phone' },
+    { path: '/assistant', label: 'Phone assistant', icon: 'assistant' },
   ];
   readonly ownerLinks: NavLink[] = [
     { path: '/calls', label: 'Calls', icon: 'calls' },

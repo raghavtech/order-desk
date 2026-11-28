@@ -2,6 +2,7 @@ package com.orderdesk.eval;
 
 import com.orderdesk.call.Conversation;
 import com.orderdesk.call.Dialogue;
+import com.orderdesk.call.Indic;
 import com.orderdesk.call.OrderAgent;
 import com.orderdesk.call.Phrases;
 import com.orderdesk.db.Json;
@@ -31,10 +32,14 @@ import java.util.function.BiFunction;
  */
 public final class CallEval {
     public static final String CASES = "eval/calls-en.json";
+    /** Calls in Telugu and Tamil, written the way speech recognition spells them (native script, English dish names). */
+    public static final String CASES_TE = "eval/calls-te.json";
+    public static final String CASES_TA = "eval/calls-ta.json";
 
     public record Expect(String outcome, List<String> lines, String name, String phone, Boolean allergy, String time) {}
 
-    public record Case(String id, List<String> turns, Expect expect, String caller, String note) {}
+    /** @param language the call's language at the start (the shop's greeting language); English when absent */
+    public record Case(String id, List<String> turns, Expect expect, String caller, String note, String language) {}
 
     public record Turn(String caller, String assistant, String path, long modelMillis, List<String> trace) {}
 
@@ -56,7 +61,11 @@ public final class CallEval {
     private CallEval() {}
 
     public static List<Case> cases() {
-        try (InputStream in = new ClassPathResource(CASES).getInputStream()) {
+        return cases(CASES);
+    }
+
+    public static List<Case> cases(String resource) {
+        try (InputStream in = new ClassPathResource(resource).getInputStream()) {
             return Json.MAPPER.readValue(in, new TypeReference<List<Case>>() {});
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -82,6 +91,9 @@ public final class CallEval {
         TestShop shop = new TestShop(menu, (conv, said) -> asker == null ? Optional.empty() : asker.apply(holder[0], conv).apply(conv, said));
         holder[0] = shop;
         c.callerPhone = k.caller() == null && k.turns() != null && hasNullCaller(k) ? null : (k.caller() != null ? k.caller() : "+15552013344");
+        // As if the caller chose the language of their first words from the language menu.
+        String first = k.turns().isEmpty() ? null : Indic.language(k.turns().get(0));
+        c.language = k.language() != null ? k.language() : first != null ? first : "en";
         Dialogue d = new Dialogue(shop, new Phrases());
         List<Turn> transcript = new ArrayList<>();
         transcript.add(new Turn(null, d.greet(c), "none", 0, List.of()));

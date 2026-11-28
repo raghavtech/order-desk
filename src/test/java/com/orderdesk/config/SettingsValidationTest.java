@@ -23,7 +23,11 @@ class SettingsValidationTest {
         assertThat(s.recording.storageDir).isEmpty();
         assertThat(s.recording.playbackRoles).containsExactly(Role.OWNER);
         assertThat(s.transcripts.retentionDays).isEqualTo(30);
-        assertThat(s.languages.enabled).containsExactly("en", "hi", "te", "ta", "kn", "es");
+        // The languages the assistant can speak; Hindi, Kannada and Spanish come later.
+        assertThat(s.languages.enabled).containsExactly("en", "te", "ta");
+        assertThat(s.assistant.tone).isEqualTo(AppSettings.Tone.PROFESSIONAL);
+        assertThat(s.hours.enabled).isFalse();
+        assertThat(s.hours.week).hasSize(7);
     }
 
     @Test
@@ -55,6 +59,27 @@ class SettingsValidationTest {
     }
 
     @Test
+    void openingHoursAndAssistantTexts() {
+        AppSettings s = valid();
+        s.hours.enabled = true;
+        s.hours.week.get(0).open = "9am";
+        assertThatThrownBy(() -> SettingsService.validate(s)).hasMessageContaining("Monday");
+        s.hours.week.get(0).open = "9:00";
+        s.hours.week.forEach(d -> d.closed = true);
+        assertThatThrownBy(() -> SettingsService.validate(s)).hasMessageContaining("Every day");
+        s.hours.week.get(4).closed = false;
+        s.assistant.greeting.put("te", "  ");
+        s.assistant.goodbye.put("en", "x".repeat(301));
+        assertThatThrownBy(() -> SettingsService.validate(s)).hasMessageContaining("300");
+        s.assistant.goodbye.put("en", "  Bye   now ");
+        SettingsService.validate(s);
+        SettingsService.normalize(s);
+        assertThat(s.hours.week.get(0).open).isEqualTo("09:00");
+        assertThat(s.assistant.greeting).doesNotContainKey("te");
+        assertThat(s.assistant.goodbye.get("en")).isEqualTo("Bye now");
+    }
+
+    @Test
     void normalizeKeepsAStableOrder() {
         AppSettings s = valid();
         s.languages.enabled = List.of("es", "en", "ta");
@@ -62,7 +87,8 @@ class SettingsValidationTest {
         s.business.currency = " inr ";
         SettingsService.validate(s);
         SettingsService.normalize(s);
-        assertThat(s.languages.enabled).containsExactly("en", "ta", "es");
+        // Languages that aren't ready yet are dropped.
+        assertThat(s.languages.enabled).containsExactly("en", "ta");
         assertThat(s.recording.playbackRoles).containsExactly(Role.OWNER, Role.KITCHEN);
         assertThat(s.business.currency).isEqualTo("INR");
     }

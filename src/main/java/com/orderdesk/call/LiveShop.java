@@ -33,9 +33,11 @@ class LiveShop implements Shop {
     private final OrderService orders;
     private final QuoteService quotes;
     private final OrderAgent agent;
+    private final TodayService today;
 
     LiveShop(String locationId, String callId, Lexicon lexicon, SettingsService settings, OrderService orders, QuoteService quotes,
-             OrderAgent agent) {
+             OrderAgent agent, TodayService today) {
+        this.today = today;
         this.locationId = locationId;
         this.callId = callId;
         this.lexicon = lexicon;
@@ -55,6 +57,9 @@ class LiveShop implements Shop {
     @Override public boolean recording() { return cfg().recording.enabled; }
     @Override public ZoneId zone() { return settings.zone(locationId); }
     @Override public long now() { return System.currentTimeMillis(); }
+    @Override public AppSettings.Assistant assistant() { return cfg().assistant; }
+    @Override public com.orderdesk.config.OpeningHours hours() { return new com.orderdesk.config.OpeningHours(cfg().hours, zone()); }
+    @Override public Today today() { return today.current(locationId); }
 
     @Override
     public Cart.Priced price(List<Cart.Line> lines, String allergyNote, Long requestedAt) {
@@ -107,7 +112,7 @@ class LiveShop implements Shop {
         AppSettings s = cfg();
         try {
             return Optional.of(agent.understand(s.ollama, s.ollama.chatModel, lexicon, c.cart, c.lastSaid, said,
-                    Duration.ofSeconds(s.ollama.timeoutSeconds)));
+                    Duration.ofSeconds(s.ollama.timeoutSeconds), s.assistant.instructions));
         } catch (OllamaClient.Failure e) {
             log.warn("Language model unavailable on call {}: {}", callId, e.getMessage());
             return Optional.empty();

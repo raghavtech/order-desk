@@ -48,4 +48,19 @@ public interface Shop {
     Optional<OrderAgent.Understood> askModel(Conversation c, String said);
 
     String money(long cents);
+
+    /** The owner's persona choices and texts. */
+    default com.orderdesk.config.AppSettings.Assistant assistant() {
+        return new com.orderdesk.config.AppSettings.Assistant();
+    }
+
+    /** Opening hours; off means always open. */
+    default com.orderdesk.config.OpeningHours hours() {
+        return new com.orderdesk.config.OpeningHours(new com.orderdesk.config.AppSettings.Hours(), zone());
+    }
+
+    /** Today's announcement and specials, with expired parts left out. */
+    default Today today() {
+        return Today.NONE;
+    }
 }

@@ -607,7 +607,7 @@ public final class OrderParser {
     }
 
     private static String topic(String n) {
-        if (n.matches(".*\\b(recommend\\w*|suggest\\w*|house special\\w*|chefs? special\\w*|speciality|specialty|signature|"
+        if (n.matches(".*\\b(recommend\\w*|suggest\\w*|house special\\w*|chefs? special\\w*|specials|todays special|special today|speciality|specialty|signature|"
                 + "best (dish|thing|seller)|whats good|what is good|most popular|famous for|known for)\\b.*")) {
             return "recommend";
         }

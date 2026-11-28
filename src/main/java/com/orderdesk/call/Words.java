@@ -157,7 +157,8 @@ public final class Words {
             + "what (do|would) you (recommend|suggest)|what \\w+ (do you have|have you got|do you do|do you make)|"
             + "what (kinds?|types?|sorts?) of|which \\w+ do you have|what should i (get|have|order)|whats (your|the) (house|chefs?) special|"
             + "whats good|whats popular|any (recommendations?|suggestions?|specials?))\\b|\\b(recommend|recommendation|house special|"
-            + "chefs special|specials)\\b");
+            + "chefs special|specials|what time do you (open|close)|when do you (open|close)|are you (still )?open|how late are you|"
+            + "(opening|your) hours|what are your hours)\\b");
     /** The caller is asking for food, so words that match nothing are probably a dish we don't have. */
     static final Pattern ORDERING = Pattern.compile("\\b(can i (get|have|order)|could i (get|have)|id like|i would like|i want|"
             + "ill (have|take|get)|give me|let me (get|have)|we want|well have|get me|lemme get)\\b");

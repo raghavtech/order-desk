@@ -48,8 +48,8 @@ public class CallService {
      * fetches them itself, so it has no sink.
      */
     public interface Sink {
-        /** Speak this assistant turn. */
-        void speak(String text);
+        /** Speak this assistant turn, in the voice for its language. */
+        void speak(String text, String language);
 
         /** Ring the desk phone, once the words before it have been heard. */
         void dialDesk();
@@ -95,6 +95,7 @@ public class CallService {
     private final EventHub events;
     private final Audit audit;
     private final OrderAgent agent = new OrderAgent(new OllamaClient());
+    private final TodayService today;
     private final Map<String, Live> live = new ConcurrentHashMap<>();
     private final Map<Menu, Lexicon> lexicons = java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
     private final ScheduledExecutorService timers = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -104,7 +105,8 @@ public class CallService {
     });
 
     public CallService(CallRepository repo, MenuService menus, OrderService orders, QuoteService quotes, SettingsService settings,
-                       Locations locations, EventHub events, Audit audit) {
+                       Locations locations, EventHub events, Audit audit, TodayService today) {
+        this.today = today;
         this.repo = repo;
         this.menus = menus;
         this.orders = orders;
@@ -138,6 +140,40 @@ public class CallService {
         return start(s.locationId(), s.id(), callerPhone, channel, null, null);
     }
 
+    /**
+     * What callers hear now, for the assistant page: the greeting (the language menu when there's more than one
+     * language), the welcome and goodbye in each language, and the closed message.
+     */
+    public Map<String, Object> preview(String locationId) {
+        AppSettings cfg = settings.get(locationId);
+        List<String> languages = Phrases.SUPPORTED.stream().filter(cfg.languages.enabled::contains).toList();
+        Menu menu = menus.get(locationId);
+        Dialogue d = new Dialogue(new LiveShop(locationId, "preview", lexicons.computeIfAbsent(menu, Lexicon::new), settings, orders, quotes,
+                agent, today), new Phrases());
+        Conversation c = new Conversation();
+        c.languages = languages.isEmpty() ? List.of("en") : languages;
+        c.language = c.languages.contains(cfg.languages.greeting) ? cfg.languages.greeting : c.languages.get(0);
+        if (c.languages.size() > 1) {
+            c.stage = Conversation.Stage.LANGUAGE;
+        }
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("greeting", d.openGreeting(c));
+        out.put("greetingLanguage", c.language);
+        Map<String, Map<String, String>> per = new java.util.LinkedHashMap<>();
+        for (String l : c.languages) {
+            per.put(l, Map.of("welcome", d.welcomeIn(l), "goodbye", d.goodbyeIn(l)));
+        }
+        out.put("languages", per);
+        Conversation closed = new Conversation();
+        closed.languages = c.languages;
+        closed.language = c.language;
+        out.put("closed", d.closedMessage(closed));
+        com.orderdesk.config.OpeningHours hours = new com.orderdesk.config.OpeningHours(cfg.hours, settings.zone(locationId));
+        out.put("hoursOn", cfg.hours.enabled);
+        out.put("openNow", hours.openAt(System.currentTimeMillis()));
+        return out;
+    }
+
     /** A call on the phone line: Twilio's call id, and the sink that speaks into it. */
     public CallView startPhone(String locationId, String callerPhone, String callSid, Sink sink) {
         return start(locationId, null, callerPhone, "PHONE", callSid, sink);
@@ -154,7 +190,15 @@ public class CallService {
             phone = null;
         }
         l.c.callerPhone = phone;
-        l.c.language = cfg.languages.greeting;
+        // With more than one language on, the call starts with the language menu, and keeps the language chosen.
+        l.c.languages = Phrases.SUPPORTED.stream().filter(cfg.languages.enabled::contains).toList();
+        if (l.c.languages.isEmpty()) {
+            l.c.languages = List.of("en");
+        }
+        l.c.language = l.c.languages.contains(cfg.languages.greeting) ? cfg.languages.greeting : l.c.languages.get(0);
+        if (l.c.languages.size() > 1) {
+            l.c.stage = Conversation.Stage.LANGUAGE;
+        }
         l.providerSid = providerSid;
         l.sink = sink;
         l.dialogue = dialogue(l);
@@ -166,6 +210,11 @@ public class CallService {
         synchronized (l.lock) {
             String hello = l.dialogue.greet(l.c);
             record(l, "AI", hello, null, List.of(), null);
+            if (l.c.stage == Conversation.Stage.ENDED) {
+                // Outside opening hours: the closed message, then the call ends.
+                record(l, "SYSTEM", "Closed: outside opening hours.", null, List.of(), null);
+                end(l, "CLOSED");
+            }
         }
         announce(l, "started");
         return view(l);
@@ -179,34 +228,77 @@ public class CallService {
     private Dialogue dialogue(Live l) {
         Menu menu = menus.get(l.locationId);
         Lexicon lex = lexicons.computeIfAbsent(menu, Lexicon::new);
-        return new Dialogue(new LiveShop(l.locationId, l.id, lex, settings, orders, quotes, agent), new Phrases());
+        return new Dialogue(new LiveShop(l.locationId, l.id, lex, settings, orders, quotes, agent, today), new Phrases());
     }
 
     /** What the caller said (typed on the test line, or transcribed from speech). */
     public CallView say(Staff s, String id, String text, Long sttMillis) {
-        return say(find(s, id), text, sttMillis);
+        return say(find(s, id), text, sttMillis, null);
+    }
+
+    /** @param language the language speech recognition heard, or null to go by the script of the words */
+    public CallView say(Staff s, String id, String text, Long sttMillis, String language) {
+        return say(find(s, id), text, sttMillis, language);
+    }
+
+    /** The language a call on the phone line is in now; null if it has ended. */
+    public String language(String callId) {
+        Live l = live.get(callId);
+        return l == null ? null : l.c.language;
+    }
+
+    /**
+     * The languages speech recognition should listen for: all those on offer while the caller is choosing, then only
+     * the one chosen, so recognition never drifts into another language mid-call.
+     */
+    public List<String> hearing(String callId) {
+        Live l = live.get(callId);
+        if (l == null) {
+            return List.of("en");
+        }
+        return l.c.stage == Conversation.Stage.LANGUAGE ? l.c.languages : List.of(l.c.language);
+    }
+
+    public List<String> hearing(Staff s, String id) {
+        return hearing(find(s, id).id);
     }
 
     /** What a caller on the phone line said. */
     public CallView sayOnPhone(String callId, String text, Long sttMillis) {
+        return sayOnPhone(callId, text, sttMillis, null);
+    }
+
+    public CallView sayOnPhone(String callId, String text, Long sttMillis, String language) {
         Live l = live.get(callId);
         if (l == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "That call has ended.");
         }
-        return say(l, text, sttMillis);
+        return say(l, text, sttMillis, language);
     }
 
-    private CallView say(Live l, String text, Long sttMillis) {
+    private CallView say(Live l, String text, Long sttMillis, String language) {
         synchronized (l.lock) {
             if (l.ended) {
                 return view(l);
             }
+            // While the language is being chosen, what speech recognition heard helps a caller who goes straight into
+            // an order. After that the call keeps its language.
+            boolean choosing = l.c.stage == Conversation.Stage.LANGUAGE;
+            l.c.heardLanguage = choosing ? language : null;
+            String before = l.c.language;
             // The menu may have changed since the call began (an item 86'd); the conversation keeps its cart.
             l.dialogue = dialogue(l);
             long started = System.currentTimeMillis();
             record(l, "CALLER", text, null, List.of(), sttMillis);
             Dialogue.Reply r = l.dialogue.handle(l.c, text);
             long took = System.currentTimeMillis() - started;
+            if (choosing && l.c.stage != Conversation.Stage.LANGUAGE) {
+                record(l, "SYSTEM", "Language: " + com.orderdesk.config.Language.NAMES.getOrDefault(l.c.language, l.c.language) + ".",
+                        null, List.of(), null);
+                if (!l.c.language.equals(before)) {
+                    repo.language(l.id, l.c.language);
+                }
+            }
             if (!r.text().isEmpty()) {
                 record(l, "AI", r.text(), r.path(), r.trace(), took);
             }
@@ -277,10 +369,10 @@ public class CallService {
                     throw new IllegalArgumentException("Set the desk phone number in Settings, so a call can be passed to it.");
                 }
                 l.dialing = true;
-                record(l, "AI", new Phrases().takenOver(), "rules", List.of(s.name() + " took the call"), null);
+                record(l, "AI", Phrases.of(l.c.language).takenOver(), "rules", List.of(s.name() + " took the call"), null);
                 l.sink.dialDesk();
             } else if (l.sink == null) {
-                record(l, "AI", new Phrases().takenOver(), "rules", List.of(s.name() + " took the call"), null);
+                record(l, "AI", Phrases.of(l.c.language).takenOver(), "rules", List.of(s.name() + " took the call"), null);
             } else {
                 record(l, "SYSTEM", s.name() + " picked up.", null, List.of(), null);
             }
@@ -394,7 +486,7 @@ public class CallService {
         repo.turn(l.id, seq, speaker, text, path, trace, millis);
         l.turns.add(new CallView.Turn(seq, System.currentTimeMillis(), speaker, text, path, trace, millis));
         if (l.sink != null && speaker.equals("AI")) {
-            l.sink.speak(text);
+            l.sink.speak(text, l.c.language);
         }
     }
 
@@ -438,7 +530,7 @@ public class CallService {
         for (Cart.Line line : c.cart) {
             lines.add(l.dialogue.describe(line));
         }
-        long total = c.cart.isEmpty() ? 0 : new LiveShop(l.locationId, l.id, lex, settings, orders, quotes, agent).price(c.cart, c.allergyNote, c.requestedAt).totalCents();
+        long total = c.cart.isEmpty() ? 0 : new LiveShop(l.locationId, l.id, lex, settings, orders, quotes, agent, today).price(c.cart, c.allergyNote, c.requestedAt).totalCents();
         return new CallView(l.id, l.channel, c.callerPhone, c.language, l.startedAt, c.stage.name(), l.ended, c.handoffReason, l.handoffAt,
                 c.name, lines, total, c.orderId, c.orderNumber, List.copyOf(l.turns));
     }

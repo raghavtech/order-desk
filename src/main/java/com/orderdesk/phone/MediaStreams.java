@@ -78,7 +78,24 @@ public class MediaStreams extends TextWebSocketHandler {
             if (!cfg.twilio.enabled || !voice.available(cfg.phone)) {
                 return;
             }
-            com.orderdesk.call.Phrases say = new com.orderdesk.call.Phrases();
+            String language = cfg.languages.greeting;
+            com.orderdesk.call.Phrases say = com.orderdesk.call.Phrases.of(language);
+            // The language menu, each line in its own voice.
+            PhoneSession.Context menu = context(loc.id());
+            java.util.List<String> offered = com.orderdesk.call.Phrases.SUPPORTED.stream().filter(cfg.languages.enabled::contains).toList();
+            for (int i = 0; offered.size() > 1 && i < offered.size(); i++) {
+                com.orderdesk.call.Phrases p = com.orderdesk.call.Phrases.of(offered.get(i));
+                for (String line : java.util.List.of(p.languageIntro(cfg.business.name, cfg.recording.enabled), p.languageOption(i + 1),
+                        p.welcome(cfg.recording.enabled))) {
+                    for (String part : VoiceClient.parts(line)) {
+                        try {
+                            menu.speech(part, VoiceClient.languageOf(part, offered.get(i)));
+                        } catch (RuntimeException e) {
+                            return;
+                        }
+                    }
+                }
+            }
             java.util.List<String> lines = java.util.List.of(say.greeting(cfg.business.name, cfg.recording.enabled), say.anythingElse(),
                     say.whatToOrder(), say.askName(), say.askAllergy(), say.askTime(), say.askPhone(), say.handoff(), say.notCaught(),
                     say.goodbye(cfg.business.name), say.readBackAgain(), say.whatToChange());
@@ -86,7 +103,7 @@ public class MediaStreams extends TextWebSocketHandler {
             for (String line : lines) {
                 for (String part : VoiceClient.parts(line)) {
                     try {
-                        ctx.speech(part);
+                        ctx.speech(part, language);
                     } catch (RuntimeException e) {
                         return;
                     }
@@ -130,6 +147,13 @@ public class MediaStreams extends TextWebSocketHandler {
                 PhoneSession s = sessions.get(raw.getId());
                 if (s != null) {
                     s.mark(m.path("mark").path("name").asString(""));
+                }
+            }
+            case "dtmf" -> {
+                // Twilio sends the caller's keypresses on a bidirectional stream.
+                PhoneSession s = sessions.get(raw.getId());
+                if (s != null) {
+                    s.keypress(m.path("dtmf").path("digit").asString(""));
                 }
             }
             case "stop" -> {
@@ -186,14 +210,14 @@ public class MediaStreams extends TextWebSocketHandler {
             }
 
             @Override
-            public byte[] speech(String text) {
+            public byte[] speech(String text, String language) {
                 AppSettings.Phone p = settings.get(locationId).phone;
-                String key = p.voice + "|" + p.voiceSpeed + "|" + text;
+                String key = VoiceClient.voiceFor(p, language) + "|" + p.voiceSpeed + "|" + text;
                 byte[] cached = speech.get(key);
                 if (cached != null) {
                     return cached;
                 }
-                byte[] mulaw = Audio.wavToMulaw8k(voice.speak(p, text));
+                byte[] mulaw = Audio.wavToMulaw8k(voice.speak(p, text, language));
                 speech.put(key, mulaw);
                 return mulaw;
             }

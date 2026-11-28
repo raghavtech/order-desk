@@ -54,15 +54,6 @@ export const GROUPS: Group[] = [
     ],
   },
   {
-    id: 'languages',
-    title: 'Languages',
-    intro: 'The languages the phone assistant answers in. It replies in the language the caller speaks.',
-    fields: [
-      { path: 'languages.enabled', label: 'Languages', help: 'Callers can speak any of these. Turn off the ones your customers don\'t use, which makes recognition a little faster and more accurate.', type: 'languages' },
-      { path: 'languages.greeting', label: 'Greeting language', help: 'The language of the first sentence, before the caller has spoken.', type: 'select' },
-    ],
-  },
-  {
     id: 'recording',
     title: 'Call recording',
     intro: 'Call audio is announced at the start of every call, stays on this server, and is deleted automatically.',
@@ -77,17 +68,10 @@ export const GROUPS: Group[] = [
   {
     id: 'phone',
     title: 'Phone assistant',
-    intro: 'How the assistant answers calls. Try changes on the test line before real calls come in.',
+    intro: 'How the assistant answers calls. Its name, tone, voices, words, opening hours and languages are on the Phone assistant page.',
     fields: [
       { path: 'phone.assistant', label: 'Answer calls', help: 'When off, every call goes straight to staff.', type: 'toggle' },
       num('phone.handoffWaitSeconds', 'Wait for staff', 'How long a call handed to a person waits for someone to pick up. After that the caller is promised a callback, which shows on the order board.', 10, 300, 'seconds'),
-      { path: 'phone.voice', label: 'Voice', help: 'The assistant\'s voice.', type: 'select', options: [
-        { value: 'af_heart', label: 'Heart · US English · female' }, { value: 'af_bella', label: 'Bella · US English · female' },
-        { value: 'af_nicole', label: 'Nicole · US English · female' }, { value: 'af_sarah', label: 'Sarah · US English · female' },
-        { value: 'am_michael', label: 'Michael · US English · male' }, { value: 'am_adam', label: 'Adam · US English · male' },
-        { value: 'bf_emma', label: 'Emma · UK English · female' }, { value: 'bf_isabella', label: 'Isabella · UK English · female' },
-        { value: 'bm_george', label: 'George · UK English · male' }, { value: 'bm_lewis', label: 'Lewis · UK English · male' }] },
-      num('phone.voiceSpeed', 'Speaking speed', '1 is normal.', 0.7, 1.4, '×', 0.05),
       num('phone.minConfidence', 'Ask again below', 'Speech recognition confidence below which the caller is asked to repeat, as an average log probability (about -0.2 when clear). Lower accepts more.', -3, 0, '', 0.1),
       text('phone.voiceUrl', 'Voice service', 'Where the local speech service listens. It must be on this machine.'),
     ],

@@ -59,6 +59,10 @@ public class CallRepository {
                 .update();
     }
 
+    public void language(String id, String language) {
+        db.sql("UPDATE call_record SET language = ? WHERE id = ?").params(language, id).update();
+    }
+
     public void turn(String callId, int seq, String speaker, String text, String path, List<String> trace, Long millis) {
         db.sql("INSERT INTO call_turn (id, call_id, seq, at, speaker, text, path, trace, millis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 .params(Ids.next("ctn"), callId, seq, System.currentTimeMillis(), speaker, text.length() > 4000 ? text.substring(0, 4000) : text,

@@ -50,7 +50,7 @@ final class PhoneSession implements Listener.Events, CallService.Sink {
 
         String vocabulary();
 
-        byte[] speech(String text);
+        byte[] speech(String text, String language);
     }
 
     private final WebSocketSession ws;
@@ -138,6 +138,22 @@ final class PhoneSession implements Listener.Events, CallService.Sink {
 
     // ---- Caller speech ----
 
+    /** A key pressed on the caller's phone: handled like the digit said ("press 2 for Telugu"). */
+    void keypress(String digit) {
+        String id = callId;
+        if (id == null || closing || !digit.matches("[0-9*#]")) {
+            return;
+        }
+        bargeIn();
+        work.execute(() -> {
+            try {
+                ctx.calls().sayOnPhone(id, digit, 0L, null);
+            } catch (RuntimeException e) {
+                log.warn("Keypress failed on call {}: {}", id, e.getMessage());
+            }
+        });
+    }
+
     @Override
     public void bargeIn() {
         if (!speaking()) {
@@ -158,13 +174,14 @@ final class PhoneSession implements Listener.Events, CallService.Sink {
         work.execute(() -> {
             try {
                 AppSettings cfg = ctx.settings().get();
+                String now = ctx.calls().language(id);
                 VoiceClient.Heard heard = ctx.voice().transcribe(cfg.phone, Audio.wav(pcm, Audio.RATE, 1), "audio/wav",
-                        cfg.languages.greeting, ctx.vocabulary());
+                        now == null ? cfg.languages.greeting : now, ctx.calls().hearing(id), ctx.vocabulary());
                 if (heard.text().isBlank() || heard.text().matches("(?i)[\\s.,!?]*(thanks for watching|thank you)?[\\s.,!?]*")) {
                     return;
                 }
                 String text = heard.unclear(cfg.phone.minConfidence) ? "" : heard.text();
-                ctx.calls().sayOnPhone(id, text, heard.millis());
+                ctx.calls().sayOnPhone(id, text, heard.millis(), heard.language());
             } catch (RuntimeException e) {
                 log.warn("Turn failed on call {}: {}", id, e.getMessage());
             }
@@ -174,7 +191,7 @@ final class PhoneSession implements Listener.Events, CallService.Sink {
     // ---- The assistant's side (CallService.Sink) ----
 
     @Override
-    public void speak(String text) {
+    public void speak(String text, String language) {
         int gen = generation.get();
         // Already on the call's worker when it comes from a turn; queued otherwise (a timer, a takeover).
         Runnable r = () -> {
@@ -184,7 +201,7 @@ final class PhoneSession implements Listener.Events, CallService.Sink {
                 }
                 byte[] mulaw;
                 try {
-                    mulaw = ctx.speech(part);
+                    mulaw = ctx.speech(part, VoiceClient.languageOf(part, language));
                 } catch (RuntimeException e) {
                     log.warn("Couldn't speak on call {}: {}", callId, e.getMessage());
                     return;

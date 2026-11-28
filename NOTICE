@@ -1,0 +1,18 @@
+Order Desk uses these models in its local voice service (voice/). They are downloaded by voice/setup_languages.sh,
+not shipped in this repository.
+
+Telugu voice "Maya" (Piper, te_IN-maya-medium), trained on the IIT Madras Indic TTS database:
+  COPYRIGHT 2016 TTS Consortium, TDIL, Meity represented by Hema A Murthy & S Umesh, DEPARTMENT OF Computer Science
+  and Engineering and Electrical Engineering, IIT Madras. ALL RIGHTS RESERVED
+  Used under the IIT Madras Indic TTS end user licence. Products that include it contain open-source components,
+  and their buyers may not resell, sublicense or reverse engineer those components.
+
+Telugu voices "Padmavathi" and "Venkatesh" (Piper), trained on AI4Bharat IndicVoices-R: CC-BY-4.0.
+Tamil voices "Rasa" male and female (Piper, tinisoft), trained on the AI4Bharat Rasa dataset: CC-BY-4.0.
+Tamil voice "Google" (Piper, ta_IN-google-medium), trained on OpenSLR 65: CC-BY-SA-4.0.
+Piper voices: https://huggingface.co/rhasspy/piper-voices (MIT).
+
+Speech recognition: vasista22/whisper-telugu-small and vasista22/whisper-tamil-small (SPRING Lab, IIT Madras),
+Apache-2.0, fine-tuned from OpenAI Whisper small (MIT).
+Language detection: speechbrain/lang-id-voxlingua107-ecapa, Apache-2.0; trained on VoxLingua107 (CC-BY-4.0).
+English speech: Kokoro-82M (Apache-2.0); Whisper small.en (MIT).

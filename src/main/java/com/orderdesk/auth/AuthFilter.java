@@ -49,6 +49,14 @@ public class AuthFilter extends OncePerRequestFilter {
         if (path.equals("/api/calls") || path.startsWith("/api/calls/") || path.equals("/api/callbacks") || path.startsWith("/api/callbacks/")) {
             return FRONT;
         }
+        if (path.startsWith("/api/assistant/")) {
+            // Today's announcement and specials, and hearing what callers hear: the counter sets these too.
+            return FRONT;
+        }
+        if (path.startsWith("/api/assistant/")) {
+            // Today's announcement and specials, and hearing what callers hear: the counter sets these too.
+            return FRONT;
+        }
         if (path.equals("/api/menu") || path.equals("/api/menu/vocabulary")) {
             return method.equals("GET") ? ANYONE : OWNER;
         }

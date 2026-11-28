@@ -5,6 +5,7 @@
 #   python3 -m venv voice/.venv && voice/.venv/bin/pip install -r voice/requirements.txt
 #   Kokoro model files go in voice/models/kokoro: kokoro-v1.0.onnx and voices-v1.0.bin, from
 #   https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0. Whisper downloads itself on first start.
+#   Telugu and Tamil, once more: voice/setup_languages.sh (Piper voices, fine-tuned Whisper models, language detection).
 DIR="$(cd "$(dirname "$0")" && pwd)"
 PID_FILE="$DIR/voice.pid"
 LOG="$DIR/voice.log"

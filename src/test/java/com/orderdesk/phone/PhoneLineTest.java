@@ -90,13 +90,14 @@ class PhoneLineTest {
                 }
 
                 @Override
-                public Heard transcribe(AppSettings.Phone cfg, byte[] audio, String type, String language, String vocabulary) {
+                public Heard transcribe(AppSettings.Phone cfg, byte[] audio, String type, String language,
+                                        java.util.List<String> languages, String vocabulary) {
                     String next = SCRIPT.poll();
                     return new Heard(next == null ? "" : next, -0.2, 0.0, "en", 5);
                 }
 
                 @Override
-                public byte[] speak(AppSettings.Phone cfg, String text) {
+                public byte[] speak(AppSettings.Phone cfg, String text, String language) {
                     // 0.2 s of quiet tone at 24 kHz, as the voice service would return speech.
                     short[] pcm = new short[4800];
                     for (int i = 0; i < pcm.length; i++) {
@@ -293,6 +294,21 @@ class PhoneLineTest {
         return last;
     }
 
+    /** The caller presses a key; waits for the assistant's next words (after the "Language: …" note) and returns them. */
+    String press(SimCall sim, String digit) throws Exception {
+        int n = liveCall().path("turns").size();
+        sim.send(Map.of("event", "dtmf", "streamSid", "MZ" + sim.callSid, "sequenceNumber", "9",
+                "dtmf", Map.of("track", "inbound_track", "digit", digit)));
+        await(() -> {
+            try {
+                return api("GET", "/api/call-records", null).get(0).path("turns").asInt() >= n + 3;
+            } catch (Exception e) {
+                return false;
+            }
+        }, "a reply to pressing " + digit);
+        return lastAssistant(liveCall());
+    }
+
     @Test
     @Order(1)
     void unsignedWebhooksAreRefused() throws Exception {
@@ -307,6 +323,8 @@ class PhoneLineTest {
         SimCall sim = new SimCall("CA1");
         sim.connect(token(twiml));
         await(() -> sim.audioBytes > 0, "the greeting");
+        assertThat(lastAssistant(liveCall())).contains("For English, press or say 1.").contains("తెలుగు కోసం 2").contains("தமிழுக்கு 3");
+        assertThat(press(sim, "1")).startsWith("This is the automated assistant");
         assertThat(turn(sim, "hi can I get two garlic naan and a mango lassi")).isEqualTo("2 garlic naan and 1 mango lassi. Anything else?");
         assertThat(turn(sim, "that's all")).isEqualTo("What name should I put the order under?");
         assertThat(turn(sim, "Sam")).contains("ending in 3344");
@@ -361,6 +379,7 @@ class PhoneLineTest {
         SimCall sim = new SimCall("CA2");
         sim.connect(token(webhook("/twilio/voice", Map.of("CallSid", "CA2", "From", "+15558701102"), true)));
         await(() -> sim.audioBytes > 0, "the greeting");
+        assertThat(press(sim, "1")).startsWith("This is the automated assistant");
         assertThat(turn(sim, "can I speak to a person")).isEqualTo("Let me get someone for you. Please hold on.");
         await(() -> !REDIRECTS.isEmpty(), "the transfer to the desk phone");
         assertThat(REDIRECTS.get(0)).startsWith("CA2 ").contains("<Dial timeout=\"30\"").contains(">+15550100999</Dial>")

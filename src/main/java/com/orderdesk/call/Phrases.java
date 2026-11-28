@@ -10,22 +10,158 @@ import java.util.Locale;
  * Everything the assistant says, in English. Kept apart from the conversation logic so each language can have its
  * own phrases: the logic decides what to say, the phrases only say it.
  */
-public class Phrases {
+public class Phrases implements Cloneable {
+    private static final Phrases ENGLISH = new Phrases();
+    private static final Phrases TELUGU = new PhrasesTe();
+    private static final Phrases TAMIL = new PhrasesTa();
+
+    /** The languages the assistant can speak, in menu order. */
+    public static final List<String> SUPPORTED = com.orderdesk.config.Language.READY;
+
+    /** The owner's choices: name, tone and their own greeting, goodbye and closed message. */
+    protected Style style = Style.DEFAULT;
+
+    /** These phrases, spoken in a style. */
+    public Phrases styled(Style s) {
+        try {
+            Phrases p = (Phrases) clone();
+            p.style = s == null ? Style.DEFAULT : s;
+            return p;
+        } catch (CloneNotSupportedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The sentence for the tone: warm, professional or brief. */
+    protected String pick(String warm, String professional, String brief) {
+        return switch (style.tone()) {
+            case WARM -> warm;
+            case BRIEF -> brief;
+            default -> professional;
+        };
+    }
+
+    /** The owner's own text with {shop}, {name} and {opens} filled in. */
+    protected String fill(String template, String shop, String opens) {
+        return template.replace("{shop}", shop == null ? "" : shop).replace("{name}", style.name())
+                .replace("{opens}", opens == null ? "" : opens).trim();
+    }
+
+    /** The first words of a call: the owner's greeting, or the built-in one. */
+    public String opening(String shop) {
+        if (!style.greeting().isBlank()) {
+            return fill(style.greeting(), shop, null);
+        }
+        return pick("Hi, thanks for calling " + shop + "!", "Thanks for calling " + shop + ".", shop + ", hello.");
+    }
+
+    /** Who's speaking, and the recording notice, which every call gets. */
+    public String intro(boolean recording) {
+        String rec = recording ? "recorded" : "transcribed";
+        String who = style.name().isBlank() ? "the automated assistant" : style.name() + ", the automated assistant";
+        return pick("I'm " + who.replace("the automated", "the shop's automated") + ", and this call is " + rec
+                        + ". Just ask if you'd like a person.",
+                "This is " + who + ", and this call is " + rec + ". You can ask for a person at any time.",
+                "This call is " + rec + ". Ask for a person any time.");
+    }
+
+    /** The question that ends the greeting. */
+    public String askOrder() {
+        return pick("What can I get you today?", "What can I get for you?", "What would you like?");
+    }
+
+    /** "Today's special is the lamb rogan josh." */
+    public String todaysSpecials(List<String> dishes) {
+        return dishes.size() == 1 ? "Today's special is the " + dishes.get(0) + "."
+                : "Today's specials are " + and(dishes.stream().map(d -> "the " + d).toList()) + ".";
+    }
+
+    /** Asked for a recommendation, with specials set for today. */
+    public String recommendToday(List<String> dishes) {
+        return (dishes.size() == 1 ? "Today's special is the " + dishes.get(0) + ". Would you like to try it?"
+                : "Today's specials are the " + String.join("; the ", dishes) + ". Would you like to try one?");
+    }
+
+    /** Outside opening hours. {@code opens} is from {@link #opensAt}, or null if it isn't known. */
+    public String closed(String shop, String opens) {
+        if (!style.closed().isBlank()) {
+            return fill(style.closed(), shop, opens);
+        }
+        return "Sorry, we're closed right now." + (opens == null ? "" : " We open " + opens + ".");
+    }
+
+    /** "today at 5:00 PM", "tomorrow at 11:00 AM", "on Monday at 11:00 AM". */
+    public String opensAt(java.time.ZonedDateTime when, java.time.ZonedDateTime now) {
+        String t = DateTimeFormatter.ofPattern("h:mm a", Locale.US).format(when);
+        long days = java.time.temporal.ChronoUnit.DAYS.between(now.toLocalDate(), when.toLocalDate());
+        return days == 0 ? "today at " + t : days == 1 ? "tomorrow at " + t
+                : "on " + when.getDayOfWeek().getDisplayName(java.time.format.TextStyle.FULL, Locale.US) + " at " + t;
+    }
+
+    /** "What time do you close?" */
+    public String hoursToday(String open, String close) {
+        return "We're open today from " + open + " to " + close + ".";
+    }
+
+    public String closedToday(String opens) {
+        return "We're closed today." + (opens == null ? "" : " We open " + opens + ".");
+    }
+
+    /** A pickup time after closing. */
+    public String afterClosing(String close) {
+        return "Sorry, we close at " + close + ". What time would you like to pick it up?";
+    }
+
+    public String noProblem() {
+        return "No problem.";
+    }
+
+    /** The phrases for a language; English for a language that has none yet. */
+    public static Phrases of(String language) {
+        return switch (language == null ? "en" : language) {
+            case "te" -> TELUGU;
+            case "ta" -> TAMIL;
+            default -> ENGLISH;
+        };
+    }
+
     public String greeting(String shop, boolean recording) {
-        return "Thanks for calling " + shop + ". This is the automated assistant, and this call is "
-                + (recording ? "recorded" : "transcribed") + ". You can ask for a person at any time. What can I get for you?";
+        return opening(shop) + " " + intro(recording) + " " + askOrder();
+    }
+
+    /** Before the language menu, in the shop's greeting language. */
+    public String languageIntro(String shop, boolean recording) {
+        return opening(shop) + " " + recordingNotice(recording);
+    }
+
+    public String recordingNotice(boolean recording) {
+        return "This call is " + (recording ? "recorded" : "transcribed") + ".";
+    }
+
+    /** One line of the language menu, in its own language. */
+    public String languageOption(int number) {
+        return "For English, press or say " + number + ".";
+    }
+
+    public String languageAgain() {
+        return "Sorry, I didn't get that. Please press the number for your language.";
+    }
+
+    /** Once the caller has chosen this language. */
+    public String welcome(boolean recording) {
+        return intro(recording) + " " + askOrder();
     }
 
     public String anythingElse() {
-        return "Anything else?";
+        return pick("Anything else I can get you?", "Anything else?", "Anything else?");
     }
 
     public String whatToOrder() {
-        return "What would you like to order?";
+        return pick("What would you like today?", "What would you like to order?", "What would you like?");
     }
 
     public String notCaught() {
-        return "Sorry, I didn't catch that.";
+        return pick("Sorry, I didn't quite catch that.", "Sorry, I didn't catch that.", "Sorry?");
     }
 
     public String notOnMenu(List<String> things) {
@@ -167,7 +303,9 @@ public class Phrases {
     }
 
     public String placed(int number, String time) {
-        return "Your order number is " + number + ", and it'll be ready at " + time + ". Anything else?";
+        return pick("All done! Your order number is " + number + ", and it'll be ready at " + time + ". Anything else?",
+                "Your order number is " + number + ", and it'll be ready at " + time + ". Anything else?",
+                "Order " + number + ", ready at " + time + ". Anything else?");
     }
 
     public String whatToChange() {
@@ -179,11 +317,14 @@ public class Phrases {
     }
 
     public String goodbye(String shop) {
-        return "Thanks for calling " + shop + ". Goodbye!";
+        if (!style.goodbye().isBlank()) {
+            return fill(style.goodbye(), shop, null);
+        }
+        return pick("Thanks so much for calling " + shop + ". Enjoy your meal!", "Thanks for calling " + shop + ". Goodbye!", "Thanks, bye!");
     }
 
     public String goodbyeNoOrder(String shop) {
-        return "No problem. Thanks for calling " + shop + ". Goodbye!";
+        return noProblem() + " " + goodbye(shop);
     }
 
     public String handoff() {
@@ -281,6 +422,48 @@ public class Phrases {
 
     public String time(long ms, ZoneId zone) {
         return DateTimeFormatter.ofPattern("h:mm a", Locale.US).format(Instant.ofEpochMilli(ms).atZone(zone));
+    }
+
+    /** "a, b and c", in this language. */
+    public String and(List<String> parts) {
+        return join(parts);
+    }
+
+    /** "A, b or c", in this language. */
+    public String orList(List<String> parts) {
+        return capitalize(or(parts));
+    }
+
+    /** A price as the menu formats it ("$16.99"), as this language says it. */
+    public String money(String formatted) {
+        return formatted;
+    }
+
+    /**
+     * "$16.99" → "16 dollars 99 cents" in the given words: dollars, cents, rupees, paise, pounds, pence, euros, cents.
+     * Speech in Telugu and Tamil reads a currency sign and decimals awkwardly.
+     */
+    protected static String spokenMoney(String formatted, String[] units) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([$₹£€])\\s?([\\d,]+)(?:\\.(\\d{2}))?$").matcher(formatted.trim());
+        if (!m.matches()) {
+            return formatted;
+        }
+        int u = switch (m.group(1)) {
+            case "$" -> 0;
+            case "₹" -> 2;
+            case "£" -> 4;
+            default -> 6;
+        };
+        String whole = m.group(2).replace(",", "");
+        String cents = m.group(3);
+        return whole + " " + units[u] + (cents == null || cents.equals("00") ? "" : " " + Integer.parseInt(cents) + " " + units[u + 1]);
+    }
+
+    protected static String joinWith(List<String> parts, String last) {
+        if (parts.size() <= 1) {
+            return String.join("", parts);
+        }
+        return String.join(", ", parts.subList(0, parts.size() - 1)) + last + parts.get(parts.size() - 1);
     }
 
     public static String join(List<String> parts) {

@@ -37,8 +37,22 @@ export interface Settings {
   transcripts: { retentionDays: number };
   kitchen: { slotCapacityMinutes: number; packingMinutes: number; uncollectedAfterMinutes: number };
   ollama: { baseUrl: string; chatModel: string; embeddingModel: string; timeoutSeconds: number };
-  phone: { assistant: boolean; handoffWaitSeconds: number; voiceUrl: string; voice: string; voiceSpeed: number; minConfidence: number };
+  phone: { assistant: boolean; handoffWaitSeconds: number; voiceUrl: string; voice: string; voices: Record<string, string>; voiceSpeed: number; minConfidence: number };
   twilio: { enabled: boolean; accountSid: string; authToken: string; phoneNumber: string; publicUrl: string; transferNumber: string; maxCalls: number; readyText: boolean };
+  assistant: AssistantPersona;
+  hours: { enabled: boolean; week: OpeningDay[] };
+}
+
+export type Tone = 'WARM' | 'PROFESSIONAL' | 'BRIEF';
+export interface AssistantPersona {
+  name: string; tone: Tone; greeting: Record<string, string>; goodbye: Record<string, string>; closed: Record<string, string>;
+  specialsInGreeting: boolean; instructions: string;
+}
+export interface OpeningDay { closed: boolean; open: string; close: string }
+export interface AssistantToday { announcement: Record<string, string>; announceUntil: string | null; specials: string[]; specialsDate: string | null }
+export interface AssistantPreview {
+  greeting: string; greetingLanguage: string; closed: string; hoursOn: boolean; openNow: boolean;
+  languages: Record<string, { welcome: string; goodbye: string }>;
 }
 
 export interface SettingsInfo {
@@ -106,6 +120,13 @@ export class Api {
   defaults = () => this.get<Settings>('/api/settings/defaults');
   settingsInfo = () => this.get<SettingsInfo>('/api/settings/info');
   saveSettings = (s: Settings) => this.put<Settings>('/api/settings', s);
+
+  assistantToday = () => this.get<{ today: AssistantToday; date: string }>('/api/assistant/today');
+  saveAssistantToday = (t: { announcement: Record<string, string>; announceUntil: string | null; specials: string[] }) =>
+    this.put<{ today: AssistantToday; date: string }>('/api/assistant/today', t);
+  assistantPreview = () => this.get<AssistantPreview>('/api/assistant/preview');
+  speechParts = (text: string, language: string) =>
+    this.get<{ text: string; language: string }[]>(`/api/assistant/parts?language=${language}&text=${encodeURIComponent(text)}`);
 
   system = () => this.get<SystemInfo>('/api/system');
   audit = (limit = 100) => this.get<AuditEvent[]>(`/api/audit?limit=${limit}`);
@@ -367,7 +388,7 @@ export interface EvalReport {
 }
 
 export const OUTCOME_LABELS: Record<string, string> = {
-  ORDER: 'Order placed', NO_ORDER: 'No order', HANDOFF: 'Handed to staff', TAKEN_OVER: 'Taken over', CALLBACK: 'Callback promised',
+  ORDER: 'Order placed', NO_ORDER: 'No order', CLOSED: 'Closed (outside hours)', HANDOFF: 'Handed to staff', TAKEN_OVER: 'Taken over', CALLBACK: 'Callback promised',
   ABANDONED: 'Caller hung up', STATUS: 'Order status', QUESTION: 'Question',
 };
 

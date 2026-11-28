@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Order Desk technical documentation: stack, architecture, orders and capacity, the phone assistant, Telugu and Tamil, the Twilio line, tuning and API.">
+<title>Order Desk Technical Docs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700;800&family=Red+Hat+Text:ital,wght@0,400;0,500;0,600;1,400&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: engineering reference for the people who build, run and tune Order Desk (same family as ResolveDesk's docs)
+   IDEA a lab manual: oxford-blue binder spine (the explorer) beside white pages of numbered procedures
+   PICTURE the system map on the first screen; each pipeline drawn as a route of numbered stations
+   COLOUR white ground, oxford blue #0b1f4b, Order Desk rust #b0441c for the thing that matters; night #070f26
+   TYPE Red Hat Display 700 + Red Hat Text, Red Hat Mono for settings and code
+   LAYOUT laptop: 290px explorer spine left, reading column right; phone: explorer folds into a top drawer */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1228);--ink:light-dark(#121826,#e6eaf5);--muted:light-dark(#525c70,#a3adc4);--line:light-dark(#dfe3ec,#26314f);--panel:light-dark(#f4f6fb,#111b38);--navy:light-dark(#0b1f4b,#070f26);--navy-ink:#e9eefc;--navy-muted:#9fb0d8;--accent:light-dark(#b0441c,#f08a5d);--accent-soft:light-dark(#fbece4,#3a2117);--blue:light-dark(#1d3fb8,#8fb0ff);--blue-soft:light-dark(#e8eefc,#16244a);--ok:light-dark(#0f7a4a,#5fd39a);--code:light-dark(#f2f4f9,#0e1733)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:20px}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3,h4{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.1;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(34px,4.4vw,50px);font-weight:800}
+h2{font-size:30px;font-weight:700;margin:0 0 6px}
+h3{font-size:21px;font-weight:700;margin:34px 0 8px}
+h4{font-size:17px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:72ch}
+a{color:var(--blue)}
+code,.mono{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:.88em}
+code{background:var(--code);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font:14px/1.55 "Red Hat Mono",monospace;margin:0 0 14px}
+pre code{background:none;padding:0}
+ul,ol{margin:0 0 14px;padding-left:22px;max-width:72ch}
+li{margin:3px 0}
+.layout{display:grid;grid-template-columns:290px minmax(0,1fr);min-height:100vh}
+.spine{background:var(--navy);color:var(--navy-ink);position:sticky;top:0;height:100vh;overflow-y:auto;padding:22px 16px 30px max(16px,env(safe-area-inset-left,0px))}
+.brand{font-family:"Red Hat Display";font-weight:800;font-size:21px;letter-spacing:-.02em;margin:2px 6px 2px}
+.brand small{display:block;font:500 13px "Red Hat Text";color:var(--navy-muted);letter-spacing:0;margin-top:2px}
+.filter{width:100%;margin:16px 0 8px;padding:9px 12px;border-radius:7px;border:1px solid #2c3f73;background:#0f2a63;color:#fff;font:16px "Red Hat Text"}
+.filter::placeholder{color:#9fb0d8}
+.filter:focus{outline:2px solid #f08a5d;outline-offset:1px}
+.hits{font-size:13px;color:var(--navy-muted);margin:0 6px 8px;min-height:18px}
+.tree details{margin:2px 0}
+.tree summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;font-weight:600;font-size:15px}
+.tree summary::-webkit-details-marker{display:none}
+.tree summary::before{content:"";width:7px;height:7px;border-right:2px solid #9fb0d8;border-bottom:2px solid #9fb0d8;transform:rotate(-45deg);transition:transform .15s;flex:none}
+.tree details[open]>summary::before{transform:rotate(45deg)}
+.tree summary:hover{background:#13306e}
+.tree summary a{color:inherit;text-decoration:none;flex:1}
+.tree ul{list-style:none;margin:0 0 6px;padding:0 0 0 23px;border-left:1px solid #253a6e;margin-left:11px}
+.tree li a{display:block;padding:4px 10px;border-radius:5px;color:#c9d4ef;text-decoration:none;font-size:14px;line-height:1.35}
+.tree li a:hover{background:#13306e;color:#fff}
+.tree a.on{background:#b0441c;color:#fff}
+.tree .gone{display:none}
+.tree mark{background:#ffd34d;color:#111;border-radius:2px}
+main{padding:36px max(5vw,20px,env(safe-area-inset-right,0px)) 80px max(4vw,20px);max-width:1180px}
+.hero{display:grid;gap:22px;padding-bottom:28px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.lede{font-size:18px;color:var(--muted);max-width:66ch;margin:10px 0 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.facts div{background:var(--bg);padding:12px 14px}
+.facts b{display:block;font:700 22px "Red Hat Display";letter-spacing:-.01em;white-space:nowrap}
+.facts span{font-size:13px;color:var(--muted)}
+section{padding-top:44px}
+section>.kicker{font-size:14px;color:var(--accent);font-weight:600;margin-bottom:4px}
+.sub{color:var(--muted);font-size:17px;margin-bottom:18px}
+.scroll{overflow-x:auto;margin:0 0 16px;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--panel);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td code{white-space:nowrap}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:0 0 16px;max-width:76ch}
+.note.info{border-color:var(--blue);background:var(--blue-soft)}
+.formula{font:500 15px "Red Hat Mono",monospace;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:0 0 14px;overflow-x:auto;white-space:nowrap}
+/* system map */
+.map{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,2.1fr) minmax(0,1.1fr);gap:14px;align-items:stretch}
+.zone{border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.zone h4{margin:0 0 2px;font-size:15px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.zone h4 span{font:500 12.5px "Red Hat Mono";opacity:.8}
+.z-browser{background:var(--blue-soft)}
+.z-jar{background:var(--navy);color:var(--navy-ink)}
+.z-local{background:var(--accent-soft)}
+.box{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13.5px;line-height:1.35}
+.box b{display:block;font-size:14px}
+.box i{font-style:normal;color:var(--muted);font-size:12.5px}
+.z-jar .box{background:#132b66;border-color:#2b4387;color:#eef2ff}
+.z-jar .box i{color:#aebee6}
+.jar-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.jar-grid .wide{grid-column:1/-1}
+.wire{font:500 12.5px "Red Hat Mono";color:var(--muted);text-align:center;margin-top:8px}
+/* routes of stations */
+.route{list-style:none;padding:0;margin:8px 0 18px;counter-reset:st;max-width:none}
+.route>li{position:relative;padding:0 0 16px 52px;margin:0;counter-increment:st}
+.route>li::before{content:counter(st);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;font:700 15px "Red Hat Display";display:grid;place-items:center}
+:root[data-theme=dark] .route>li::before{background:#24408f}
+.route>li::after{content:"";position:absolute;left:16px;top:36px;bottom:2px;width:2px;background:var(--line)}
+.route>li:last-child::after{display:none}
+.route>li.hot::before{background:var(--accent)}
+.route b.t{display:block;font:700 17px "Red Hat Display";letter-spacing:-.01em;padding-top:5px;margin-bottom:2px}
+.route p{margin:0 0 4px}
+.route .meta{font:13px "Red Hat Mono";color:var(--muted);overflow-wrap:anywhere}
+.lane{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 16px}
+.lane span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13.5px;white-space:nowrap}
+.lane span.k{background:var(--navy);color:#fff;border-color:var(--navy)}
+.lane span.a{background:var(--accent);color:#fff;border-color:var(--accent)}
+.lane em{font-style:normal;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--bg)}
+.card h4{margin-top:0}
+.card p:last-child,.card ul:last-child{margin-bottom:0}
+.recipe{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.recipe h4{margin:0 0 6px;color:var(--accent)}
+.recipe p{margin:0 0 6px}
+.recipe ul{margin:0}
+.top-link{display:none}
+footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:14px}
+@media(max-width:1100px){.map{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.z-jar{grid-column:1/-1;order:-1}}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}.spine{position:sticky;top:0;height:auto;max-height:100vh;z-index:5;padding:12px max(16px,env(safe-area-inset-left,0px)) 12px max(16px,env(safe-area-inset-left,0px));padding-top:calc(12px + env(safe-area-inset-top,0px))}.spine .tree,.spine .hits,.spine .filter{display:none}.spine.open .tree,.spine.open .hits,.spine.open .filter{display:block}.spine.open{overflow-y:auto}.toggle{display:inline-flex!important}.brand{display:flex;justify-content:space-between;align-items:center;gap:10px}.brand small{display:none}main{padding-top:24px}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.map{grid-template-columns:minmax(0,1fr)}.jar-grid{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 6px}.route>li{padding-left:44px}h2{font-size:26px}}
+.toggle{display:none;align-items:center;gap:6px;background:#b0441c;color:#fff;border:0;border-radius:7px;padding:8px 12px;font:600 14px "Red Hat Text";cursor:pointer;min-height:40px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.tree summary::before{transition:none}}
+/* a fourth zone: Twilio, outside the shop */
+.map4{grid-template-columns:minmax(0,.9fr) minmax(0,2fr) minmax(0,1fr) minmax(0,.85fr)}
+.z-cloud{background:var(--panel);border:1px dashed var(--line)}
+@media(max-width:1100px){.map4{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){.map4{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="spine" id="spine" aria-label="Documentation explorer">
+  <div class="brand">Order Desk<small>Technical documentation</small><button class="toggle" id="toggle" type="button" aria-expanded="false" aria-controls="tree">Contents</button></div>
+  <input class="filter" id="filter" type="search" placeholder="Filter topics and text" aria-label="Filter the documentation">
+  <div class="hits" id="hits" aria-live="polite"></div>
+  <div class="tree" id="tree"></div>
+</nav>
+<main id="doc">
+<header class="hero" id="overview">
+  <div>
+    <h1>Order Desk technical documentation</h1>
+    <p class="lede">Order management for small restaurants and takeaways, run on one shop server. A phone assistant answers calls in English, Telugu or Tamil and takes pickup orders. A kitchen display queues them by due time, and a receptionist console shows live calls and the order board. This page covers the stack, the architecture, every pipeline step by step, and the settings that tune them.</p>
+  </div>
+  <div class="facts" aria-label="At a glance">
+    <div><b>1 jar</b><span>Spring Boot backend + Angular UI</span></div>
+    <div><b>SQLite</b><span>one file, Flyway migrations</span></div>
+    <div><b>3 languages</b><span>English, Telugu, Tamil</span></div>
+    <div><b>Parser first</b><span>LLM only when the parser can't account for the words</span></div>
+    <div><b>119 tests</b><span><code>mvn test</code>, plus 68 scripted calls</span></div>
+    <div><b>0 card data</b><span>pay at pickup; audio stays on the server</span></div>
+  </div>
+  <div>
+    <h3 style="margin-top:6px">System map</h3>
+    <div class="map map4" role="img" aria-label="Browsers talk to the Order Desk jar on port 8585, which calls Ollama on 11434 and the voice service on 8587; Twilio reaches the jar through a tunnel for the phone line">
+      <div class="zone z-browser">
+        <h4>Browsers on the LAN <span>Angular 22</span></h4>
+        <div class="box"><b>Counter</b><i>order entry, order board, live calls, callbacks</i></div>
+        <div class="box"><b>Kitchen display</b><i>tickets by due time, start / ready, recall</i></div>
+        <div class="box"><b>Test line</b><i>call the assistant by voice or typing; keypad for the language menu</i></div>
+        <div class="box"><b>Owner</b><i>menu, staff, settings, calls, evaluation, system</i></div>
+      </div>
+      <div class="zone z-jar">
+        <h4>Order Desk jar <span>:8585 · Java 17+ · Spring Boot 4.1</span></h4>
+        <div class="jar-grid">
+          <div class="box wide"><b>Web layer</b><i>REST controllers · AuthFilter (roles) · HostCheckFilter · SSE events · static UI</i></div>
+          <div class="box"><b>Orders</b><i>CartValidator, QuoteService (capacity), OrderService, OrderScheduler</i></div>
+          <div class="box"><b>Menu</b><i>items, choice groups, 86, allergens, sample menu</i></div>
+          <div class="box"><b>Phone assistant</b><i>Dialogue, OrderParser + Lexicon, Gloss + Indic, OrderAgent (LLM), Phrases</i></div>
+          <div class="box"><b>Calls</b><i>CallService: live calls, language menu, handoff, callbacks, records</i></div>
+          <div class="box wide"><b>Phone line</b><i>TwilioController (signed webhooks) · MediaStreams + PhoneSession (μ-law audio, voice detection, barge-in, keypad) · Recorder · SmsService</i></div>
+          <div class="box wide"><b>Storage</b><i>SQLite (orderdesk.db) via JdbcClient, Flyway V1–V5 · recordings as WAV · everything under ~/.orderdesk</i></div>
+        </div>
+      </div>
+      <div class="zone z-local">
+        <h4>Local services</h4>
+        <div class="box"><b>Ollama</b><i>:11434 · llama3.2:3b, the fallback for understanding</i></div>
+        <div class="box"><b>Voice service</b><i>:8587 · Python · Whisper (small.en, Telugu, Tamil) · VoxLingua107 · Kokoro / Piper</i></div>
+        <div class="box"><b>ffmpeg</b><i>decodes browser audio to 16 kHz mono</i></div>
+      </div>
+      <div class="zone z-cloud">
+        <h4>Outside the shop</h4>
+        <div class="box"><b>Twilio</b><i>phone number, media stream (WebSocket), SMS</i></div>
+        <div class="box"><b>Tunnel / proxy</b><i>public HTTPS address; only <code>/twilio/*</code> passes</i></div>
+      </div>
+    </div>
+    <p class="wire">browsers ⇄ jar :8585 on the LAN &nbsp;·&nbsp; jar → Ollama :11434 (HTTP/JSON) &nbsp;·&nbsp; jar → voice :8587 (audio in, WAV out) &nbsp;·&nbsp; Twilio ⇄ jar via tunnel (webhooks + wss media)</p>
+  </div>
+</header>
+
+<!-- ============================ STACK ============================ -->
+<section id="stack">
+  <div class="kicker">Section 1</div>
+  <h2>Technology stack</h2>
+  <p class="sub">Open source, running on the shop server, so the kitchen and counter keep working without internet. Only the phone line and texts go through Twilio.</p>
+
+  <h3 id="stack-backend">Backend</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Part</th><th>Technology</th><th>Version</th><th>Why it's used</th></tr></thead>
+    <tbody>
+      <tr><td>Runtime</td><td>Java</td><td>17+</td><td>Same baseline as ResolveDesk.</td></tr>
+      <tr><td>Server</td><td>Spring Boot (webmvc, websocket, validation, JDBC)</td><td>4.1.2</td><td>REST API, Twilio's media-stream WebSocket, settings validation, static UI hosting.</td></tr>
+      <tr><td>JSON</td><td>Jackson 3 (<code>tools.jackson</code>)</td><td>3.x</td><td>API payloads, settings, carts and traces stored as JSON columns.</td></tr>
+      <tr><td>Database</td><td>SQLite + Flyway</td><td>–</td><td>One file on the shop server. SQL is kept Postgres-compatible for a later hosted version; <code>locationId</code> is on every record.</td></tr>
+      <tr><td>Telephony</td><td>Twilio Voice (media streams) and SMS, over plain HTTPS</td><td>–</td><td>No SDK: signed webhooks are checked by <code>TwilioSignature</code>, and REST calls are made by <code>TwilioRest</code>.</td></tr>
+      <tr><td>Build</td><td>Maven + frontend-maven-plugin</td><td>–</td><td><code>mvn package</code> builds the UI and bundles it into the jar; <code>-DskipFrontend</code> skips it.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="stack-ai">AI and speech models</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Role</th><th>Model</th><th>Runs in</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Understanding (fallback)</td><td><code>llama3.2:3b</code></td><td>Ollama</td><td>Asked only when the menu parser can't account for the caller's words, about 1 turn in 50. Returns cart changes by menu id as JSON; 4 s timeout.</td></tr>
+      <tr><td>Speech to text, English</td><td>faster-whisper <code>small.en</code></td><td>Voice service (Apple GPU, MPS)</td><td>About 0.3–0.4 s per utterance. The menu's names are passed as a prompt.</td></tr>
+      <tr><td>Speech to text, Telugu / Tamil</td><td><code>vasista22/whisper-telugu-small</code>, <code>whisper-tamil-small</code> (Apache-2.0), converted to CTranslate2</td><td>Voice service</td><td>About 0.4–0.6 s; character error around 8–9 % on test audio. Stock Whisper turbo was slower (1.2 s) and much worse in Telugu.</td></tr>
+      <tr><td>Language detection</td><td><code>speechbrain/lang-id-voxlingua107-ecapa</code> (Apache-2.0)</td><td>Voice service (CPU)</td><td>30–90 ms. Used only while the caller is choosing a language. Whisper's own detection called Telugu "Tamil".</td></tr>
+      <tr><td>Text to speech, English</td><td>Kokoro v1.0 (default <code>af_heart</code>)</td><td>Voice service</td><td>Natural US and UK voices, 0.3–1.3 s a sentence.</td></tr>
+      <tr><td>Text to speech, Telugu / Tamil</td><td>Piper: <code>te_IN-maya-medium</code>, <code>ta_IN-rasa_male-medium</code> (defaults), and four others</td><td>Voice service</td><td>About 0.1 s a sentence. Chosen by a native speaker's listening test. Licences are in <code>NOTICE</code>.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="stack-frontend">Frontend</h3>
+  <p>Angular 22 with standalone components and signals. Light, dark and system themes. Every screen listens to one server-sent event stream (<code>/api/events</code>) and reloads what changed. The test line uses the Web Audio API for voice detection and playback, with no library. Settings are a schema (<code>settings-schema.ts</code>) rendered by one generic page.</p>
+
+  <h3 id="stack-voice">Voice service</h3>
+  <p>A single Python file (<code>voice/voice_service.py</code>) on <code>127.0.0.1:8587</code>, copied from ResolveDesk and extended for Indian languages. Browsers never talk to it: audio goes through the jar, which checks sign-in. Audio is processed in memory and never written to disk. The jar refuses a voice-service address that isn't loopback.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Endpoint</th><th>In</th><th>Out</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /stt?language=te&amp;languages=en,te,ta</code></td><td>recorded audio; header <code>X-Vocabulary</code></td><td><code>{"text", "logprob", "noSpeech", "language", "millis"}</code>. With more than one language listed, the spoken one is detected and returned.</td></tr>
+      <tr><td><code>POST /tts</code></td><td><code>{"text", "voice", "speed"}</code></td><td><code>audio/wav</code>, from Kokoro or Piper depending on the voice id</td></tr>
+      <tr><td><code>GET /voices</code></td><td>–</td><td>installed voices with language, accent, gender and licence</td></tr>
+      <tr><td><code>GET /health</code></td><td>–</td><td><code>{"ok", "languages", "detection", "device", …}</code></td></tr>
+    </tbody>
+  </table></div>
+  <pre><code>voice/voice.sh start|stop|status       # the service
+voice/setup_languages.sh               # once: Piper voices, Telugu/Tamil Whisper, language detection (~1.5 GB)</code></pre>
+</section>
+
+<!-- ============================ ARCHITECTURE ============================ -->
+<section id="architecture">
+  <div class="kicker">Section 2</div>
+  <h2>Architecture</h2>
+  <p class="sub">A modular monolith: one Spring Boot process with packages by capability, one SQLite file, and two local helper services.</p>
+
+  <h3 id="arch-packages">Backend packages</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Package</th><th>Responsibility</th><th>Key classes</th></tr></thead>
+    <tbody>
+      <tr><td><code>order</code></td><td>Carts, prices, pickup times, the order lifecycle</td><td>CartValidator, QuoteService, OrderService, OrderScheduler, OrderRepository, CustomerRepository, Phones</td></tr>
+      <tr><td><code>menu</code></td><td>Items, choice groups, stations, availability (86), allergens</td><td>MenuService, MenuRepository, Allergens, SampleMenu</td></tr>
+      <tr><td><code>call</code></td><td>The phone assistant and live calls</td><td>Dialogue, OrderParser, Lexicon, Words, Spoken, CartEdit, OrderAgent, Gloss, Indic, Phrases (+ Te, Ta), CallService, VoiceClient</td></tr>
+      <tr><td><code>phone</code></td><td>The Twilio line: webhooks, media stream, voice detection, recording, texts</td><td>TwilioController, MediaStreams, PhoneSession, Listener, Recorder, Audio, SmsService, TwilioSignature</td></tr>
+      <tr><td><code>config</code></td><td>Settings per location, validated and versioned by defaults</td><td>AppSettings, SettingsService, Language</td></tr>
+      <tr><td><code>auth</code>, <code>staff</code></td><td>Sessions, roles (owner, receptionist, kitchen), passwords</td><td>AuthFilter, Sessions, StaffService, Passwords</td></tr>
+      <tr><td><code>events</code></td><td>Server-sent events to every open screen</td><td>EventHub</td></tr>
+      <tr><td><code>eval</code></td><td>Scripted calls and their scoring</td><td>CallEval, TestShop</td></tr>
+      <tr><td><code>db</code>, <code>ai</code>, <code>system</code></td><td>SQLite access, ids, audit log; the Ollama client; health</td><td>Database, Audit, Ids, Json, OllamaClient, OllamaStatus</td></tr>
+      <tr><td><code>web</code></td><td>REST controllers and filters</td><td>OrderController, CallController, MenuController, SettingsController, HostCheckFilter, StaticCacheFilter</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="arch-flow">How a phone order flows through the system</h3>
+  <ol class="route">
+    <li><b class="t">Call arrives</b><p>Twilio posts a signed webhook. If the assistant is on, the voice service answers and fewer than <code>maxCalls</code> calls are live, the reply is TwiML that opens a media stream with a one-time token. Otherwise the call rings the desk phone.</p><div class="meta">TwilioController → MediaStreams</div></li>
+    <li><b class="t">Language menu, then conversation</b><p>CallService starts a call record and the Dialogue greets. Each caller utterance is cut out of the audio stream, transcribed, and handled as one turn.</p><div class="meta">PhoneSession → VoiceClient → CallService.sayOnPhone → Dialogue.handle</div></li>
+    <li class="hot"><b class="t">Understanding → cart changes</b><p>The parser (and rarely the model) turns words into cart actions by menu id. CartEdit applies them; the CartValidator decides what's valid and prices everything.</p><div class="meta">OrderParser / OrderAgent → CartEdit → CartValidator</div></li>
+    <li><b class="t">Read-back and placing</b><p>Name, number, allergies and pickup time are asked for. The order is read back with the total and quoted time, and placed only after a yes.</p><div class="meta">QuoteService → OrderService.place</div></li>
+    <li><b class="t">Kitchen and counter</b><p>An <code>order</code> event goes out; the board and kitchen display reload. Later orders wait as SCHEDULED and are sent to the kitchen at pickup time minus lead time.</p><div class="meta">EventHub · OrderScheduler (every 15 s)</div></li>
+    <li><b class="t">Ready text</b><p>When the kitchen marks it ready, the customer gets a text unless they replied STOP.</p><div class="meta">SmsService</div></li>
+  </ol>
+
+  <h3 id="arch-storage">Storage and the data folder</h3>
+  <p>Everything lives under the data folder (<code>~/.orderdesk</code>, or <code>ORDERDESK_DATA_DIR</code>): the SQLite database, recordings, and logs. Flyway migrations are in <code>src/main/resources/db/migration</code>.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Migration</th><th>Tables</th></tr></thead>
+    <tbody>
+      <tr><td><code>V1</code></td><td><code>location</code>, <code>staff</code>, <code>session</code>, <code>setting</code>, <code>audit_event</code></td></tr>
+      <tr><td><code>V2</code></td><td><code>station</code>, <code>menu_category</code>, <code>menu_item</code>, <code>modifier_group</code>, <code>modifier</code>, <code>menu_item_group</code></td></tr>
+      <tr><td><code>V3</code></td><td><code>customer</code>, <code>order_counter</code>, <code>orders</code>, <code>order_line</code>, <code>order_event</code></td></tr>
+      <tr><td><code>V4</code></td><td><code>call_record</code> (with <code>language</code> and the cart as JSON), <code>call_turn</code> (speaker, text, path, trace, millis), <code>callback</code></td></tr>
+      <tr><td><code>V5</code></td><td>the phone line: Twilio's call id and the recording on <code>call_record</code>; when the ready text went on <code>orders</code>; text opt-out on <code>customer</code></td></tr>
+      <tr><td><code>V6</code></td><td><code>assistant_today</code>: today's announcement and specials as JSON</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note info">Prices are integers in the currency's minor unit (cents). Order numbers are 3 digits, start at 101 each day, and skip numbers an unfinished order from an earlier day still holds.</div>
+
+  <h3 id="arch-security">Security boundaries</h3>
+  <ul>
+    <li><b>Setup</b> is accepted only from the server itself, so nobody on the LAN can claim the owner account first.</li>
+    <li><b>Sessions</b>: an HttpOnly, SameSite=Strict cookie; requests from another origin are refused. Roles: owner, receptionist, kitchen.</li>
+    <li><b>Twilio</b>: every webhook must carry a valid <code>X-Twilio-Signature</code>; each media stream needs a one-time token issued in the TwiML. Only <code>/twilio/*</code> should be exposed through the tunnel.</li>
+    <li><b>Audio</b> goes only to the loopback voice service. Recordings stay on the server, play back only for allowed roles, and every playback is audited.</li>
+    <li><b>No card data</b> is ever handled: pay at pickup in v1.</li>
+  </ul>
+</section>
+
+<!-- ============================ FUNCTIONALITY ============================ -->
+<section id="functionality">
+  <div class="kicker">Section 3</div>
+  <h2>Functionality</h2>
+  <p class="sub">What each screen does and who can use it.</p>
+  <div class="two">
+    <div class="card" id="fn-entry"><h4>Order entry</h4><p>Owner and receptionist. Tap items; required choices open a picker. The server prices the cart and quotes a pickup time on every change. Allergies are checked against every line. A phone number fills in a returning customer's name.</p></div>
+    <div class="card" id="fn-board"><h4>Order board</h4><p>New, In progress, Ready and Done columns, live. Search by name, number or phone. Each order's panel shows its lines, allergy warnings and history, with actions from start to picked up or cancelled. Live calls and callbacks appear here too.</p></div>
+    <div class="card" id="fn-kds"><h4>Kitchen display</h4><p>Full-screen tickets in due-time order with a countdown: amber 3 minutes before pickup, red when late. Allergy banners, spicy choices in red, <b>CHANGED</b> marks, chime on new tickets, recall, and a station filter.</p></div>
+    <div class="card" id="fn-menu"><h4>Menu</h4><p>Items with price, prep minutes, station, allergens, tags (such as House special), other names callers use, and serving hours. Choice groups with min/max. 86 an item or a single choice for the day.</p></div>
+    <div class="card" id="fn-testline"><h4>Test line</h4><p>Call the assistant from the browser by voice or typing, as if from a given number. A keypad shows during the language menu. Optionally shows how each turn was understood.</p></div>
+    <div class="card" id="fn-calls"><h4>Calls and evaluation</h4><p>Every call with its transcript, the trace of each turn, and the recording. The evaluation page runs the scripted calls with the parser alone or with a model.</p></div>
+  </div>
+</section>
+
+<!-- ============================ ORDERS ============================ -->
+<section id="orders">
+  <div class="kicker">Section 4</div>
+  <h2>How orders, prices and pickup times work</h2>
+  <p class="sub">Code decides everything a customer is told: prices, totals, times and order numbers come from data, never from a model.</p>
+
+  <h3 id="orders-validator">The cart validator</h3>
+  <p>Every cart, whether from the counter, the parser or the model, goes through <code>CartValidator</code>. It returns priced lines, totals with tax, allergy warnings, and problems, each with a line, a code and a message:</p>
+  <div class="lane"><span>UNKNOWN_ITEM</span><span>ITEM_UNAVAILABLE</span><span>NOT_SERVED_NOW</span><span>BAD_QTY</span><span class="a">MISSING_CHOICE</span><span>TOO_MANY_CHOICES</span><span>UNKNOWN_MODIFIER</span><span>MODIFIER_UNAVAILABLE</span><span>NOTE_TOO_LONG</span><span>EMPTY</span></div>
+  <p>On a call, a sold-out item comes off the order with an apology, and a missing choice becomes the next question ("Which spice level would you like for the tikka masala?").</p>
+
+  <h3 id="orders-quote">Pickup times from kitchen capacity</h3>
+  <p>The day is cut into 15-minute slots. Each slot holds a set number of prep-minutes of work (Settings → Kitchen; default 36, for example 3 cooks × 15 min × 0.8).</p>
+  <div class="formula">lead = longest item prep + packing (3 min) &nbsp;·&nbsp; work = Σ prep × qty</div>
+  <ol class="route">
+    <li><b class="t">Earliest</b><p>Now plus the lead time, rounded up to 5 minutes.</p></li>
+    <li><b class="t">As soon as possible</b><p>The first slot from there that still has room for this order's work. A slot with nothing booked always takes an order, so a big order is never refused for ever.</p></li>
+    <li><b class="t">A requested time</b><p>Its slot if there's room, else the next free one, with a message such as "7:00 PM is full. The nearest is 7:15 PM."</p></li>
+    <li><b class="t">Firing later orders</b><p>A later order waits as SCHEDULED; <code>OrderScheduler</code> sends it to the kitchen at pickup time minus lead time.</p></li>
+  </ol>
+
+  <h3 id="orders-states">Order states</h3>
+  <div class="lane"><span>SCHEDULED</span><em>→</em><span class="k">PLACED</span><em>→</em><span class="k">IN_PROGRESS</span><em>→</em><span class="k">READY</span><em>→</em><span>PICKED_UP</span><em>or</em><span>NO_SHOW</span><em>·</em><span>CANCELLED</span></div>
+  <p>Actions are <code>START</code>, <code>READY</code>, <code>RECALL</code>, <code>PICKED_UP</code>, <code>NO_SHOW</code>, <code>CANCEL</code> (a reason is required once the kitchen has started), <code>PAID</code> and <code>UNPAID</code>. Kitchen accounts can only start, ready and recall. Two people moving the same order get a 409 for the second.</p>
+</section>
+
+<!-- ============================ ASSISTANT ============================ -->
+<section id="assistant">
+  <div class="kicker">Section 5</div>
+  <h2>How the phone assistant works</h2>
+  <p class="sub">Parser first, language model as fallback. The model proposes, code decides.</p>
+
+  <h3 id="as-turn">One turn, step by step</h3>
+  <ol class="route">
+    <li><b class="t">Words in</b><p>Typed on the test line, or transcribed by the voice service. Below the confidence bar (<code>phone.minConfidence</code>, default −1.0 average log probability) the caller is asked to say it again; short answers like "yes" get a lower bar.</p><div class="meta">VoiceClient.Heard.unclear</div></li>
+    <li><b class="t">Read as the parser's English</b><p>For Telugu and Tamil only: romanize, gloss, match dish names by sound (see <a href="#languages">Section 6</a>).</p><div class="meta">Gloss.english</div></li>
+    <li><b class="t">Whole-utterance meanings</b><p>Asking for a person, "say that again", order status, "that's all", cancel everything: checked first with patterns in <code>Words</code>.</p></li>
+    <li class="hot"><b class="t">Menu parser</b><p>The <code>Lexicon</code> holds every name callers can use: item and choice names plus the owner's other names ("CTM"), matched longest first with tolerance for plurals and one slip in longer words. The parser finds quantities, items, choices, removals and swaps, and lists unknown words. A millisecond or two.</p><div class="meta">OrderParser.parse → Act list</div></li>
+    <li><b class="t">Model fallback, rarely</b><p>Only when the parser couldn't account for the words. <code>OrderAgent</code> sends the menu with short ids, the cart and the last question, and gets JSON cart actions back. Invented ids are dropped; added items need a word of their name in what the caller said. The parser's real findings are kept.</p><div class="meta">OrderAgent.understand · 4 s timeout · trace "model (N ms)"</div></li>
+    <li><b class="t">Apply and validate</b><p>CartEdit applies the actions; the validator's problems become apologies or the next question. Ambiguous dishes ("a biryani" with two on the menu) get "Which biryani would you like?" with prices.</p></li>
+    <li><b class="t">Reply</b><p>Phrases for the call's language say it; the turn and its trace go into the call record.</p><div class="meta">Phrases / PhrasesTe / PhrasesTa · call_turn</div></li>
+  </ol>
+
+  <h3 id="as-states">The conversation stages</h3>
+  <div class="lane"><span class="a">LANGUAGE</span><em>→</em><span class="k">ORDERING</span><em>→</em><span>NAME</span><em>→</em><span>PHONE</span><em>/</em><span>PHONE_NUMBER</span><em>→</em><span>ALLERGY</span><em>→</em><span>TIME</span><em>→</em><span class="k">READBACK</span><em>→</em><span>PLACED</span><em>→</em><span>ENDED</span></div>
+  <p>Side stages: <code>STATUS_NUMBER</code> (asked for an earlier order's number) and <code>HANDOFF</code> (waiting for a person). Two turns in a row it didn't understand, or a request for a person, hand off. During the details the caller can still add food ("oh, and a naan").</p>
+
+  <h3 id="as-persona">Persona, opening hours and today's specials</h3>
+  <p>The <b>Phone assistant</b> page sets how calls sound; <code>Dialogue</code> reads it through <code>Shop.assistant()</code>, <code>Shop.hours()</code> and <code>Shop.today()</code>, and <code>Phrases.styled(Style)</code> applies it in every language.</p>
+  <ul>
+    <li><b>Tone</b> (<code>assistant.tone</code>): Warm, Professional (the default, unchanged wording) or Brief. Each is written sentences, not a model rewrite, for the greeting, "anything else?", "didn't catch that", the confirmation and the goodbye. The read-back, prices and times are the same in every tone.</li>
+    <li><b>Name</b> and the owner's own <b>greeting, goodbye and closed message</b> per language (<code>{shop}</code>, <code>{opens}</code>). The recording notice always follows the greeting.</li>
+    <li><b>Greeting order</b>: opening → who's speaking and the recording notice → today's announcement → today's specials → "What can I get for you?"</li>
+    <li><b>Opening hours</b> (<code>OpeningHours</code>): outside them the call hears the closed message in each language on offer and ends with outcome <code>CLOSED</code>. "What time do you close?" is answered, and a pickup time after closing is refused.</li>
+    <li><b>Today</b> (<code>assistant_today</code>, V6): an announcement per language until a date, and up to 4 specials for the day only, set by the owner or a receptionist. Specials lead "what do you recommend?"</li>
+    <li><b>AI instructions</b> are appended to <code>OrderAgent</code>'s system prompt, after the rules, which win.</li>
+  </ul>
+
+  <h3 id="as-handoff">Handoff and callbacks</h3>
+  <p>On a handoff the board flashes with the transcript and cart, and the phone line rings the desk phone (<code>twilio.transferNumber</code>). <b>Pick up</b> opens order entry with the caller's cart. If nobody answers within <code>phone.handoffWaitSeconds</code> (30), the caller is promised a callback, which stays on the board until marked done.</p>
+</section>
+
+<!-- ============================ LANGUAGES ============================ -->
+<section id="languages">
+  <div class="kicker">Section 6</div>
+  <h2>How Telugu and Tamil work</h2>
+  <p class="sub">One parser for every language: Telugu and Tamil are read as the parser's English, and spoken back the way the counter speaks, with dish names, prices and times as the menu gives them.</p>
+
+  <h3 id="lang-menu">The language menu</h3>
+  <p>With more than one supported language turned on (Settings → Languages), a call opens with a menu. Each line is spoken in its own language's voice:</p>
+  <pre><code>Thanks for calling Spice Route. This call is recorded. For English, press or say 1.
+తెలుగు కోసం 2 నొక్కండి, లేదా చెప్పండి. தமிழுக்கு 3 அழுத்துங்கள், அல்லது சொல்லுங்கள்.</code></pre>
+  <ul>
+    <li><b>Choosing</b>: a keypress (Twilio sends <code>dtmf</code> events on the media stream; the test line has a keypad), a number said in any of the three languages ("రెండు" heard by the English model as "Rendu" still works), or the language's name. A caller who goes straight into an order gets the language they ordered in.</li>
+    <li><b>No answer</b>: asked once more, then the greeting language.</li>
+    <li><b>After the choice the call never switches.</b> Speech recognition then listens only for the chosen language; the call record shows "Language: Telugu."</li>
+  </ul>
+
+  <h3 id="lang-hearing">Hearing: detection only while choosing</h3>
+  <p>The jar asks the voice service to listen for <code>CallService.hearing(call)</code>: all offered languages during the menu, then only the chosen one. With several, VoxLingua107 picks among them; the fine-tuned Whisper model for that language transcribes. An English menu prompt makes the Telugu and Tamil models emit garbage, so the service drops a Latin-script vocabulary for them.</p>
+
+  <h3 id="lang-reading">Reading: romanize, gloss, match by sound</h3>
+  <ol class="route">
+    <li><b class="t">Romanize</b><p>Telugu and Tamil script to Latin letters, vowel length dropped. Tamil ச is "s" at the start of a word and "ch" when doubled.</p><div class="meta">Indic.romanize: "చికెన్ బిర్యానీ" → "chiken biryani"</div></li>
+    <li><b class="t">Gloss</b><p>Words that carry order meaning become English: numbers, yes and no, "that's all", remove, spice levels, times (ఏడున్నర → 7 30), allergens, "my name is". Tables are written in native script and romanized on load, with a sound-key lookup so typed spellings ("ante", "rentu") match too.</p><div class="meta">Gloss: "అవును, అంతే" → "yes, thats all"</div></li>
+    <li><b class="t">Whole-utterance triggers</b><p>"మనిషితో మాట్లాడాలి" → "can I speak to a person"; order + ready/when → status; ఎంత / விலை → "how much is …"; ఉందా / இருக்கா → "do you have …".</p></li>
+    <li class="hot"><b class="t">Match dish words by sound</b><p>Remaining native words are snapped to menu words by a sound key that ignores voicing, aspiration and long vowels ("கார்லிக்" → garlic, "பட்டர்" → butter), trying plural and case suffixes (-లు, -கள்). Not done while the caller gives their name ("Karthik" isn't "garlic").</p><div class="meta">Indic.soundKey / soundsLike</div></li>
+    <li><b class="t">Reorder verb-final phrases</b><p>"garlic naan తీసేయండి" → "remove garlic naan"; "naan వద్దు" after a dish means remove; "సాయంత్రం 7" → "7 pm". Tamil "நான்" at the start before a number is "I", not naan.</p></li>
+  </ol>
+  <p>The allergy note keeps the caller's own words for the kitchen, not the gloss.</p>
+
+  <h3 id="lang-speaking">Speaking</h3>
+  <p><code>PhrasesTe</code> and <code>PhrasesTa</code> override every sentence of <code>Phrases</code>. Dish names and choices stay in English letters (a native speaker preferred it), prices are said in words ("16 డాలర్లు 99 సెంట్లు"), and clock times are left to the voice, which reads "7:15 PM" naturally. Replies are split into sentences so the first plays while the rest are made; a sentence in Telugu or Tamil script always uses that language's voice.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Language</th><th>Default voice</th><th>Others</th><th>Listening test (1–5)</th></tr></thead>
+    <tbody>
+      <tr><td>Telugu</td><td>Maya (female)</td><td>Padmavathi, Venkatesh</td><td>5 · 3 · 2</td></tr>
+      <tr><td>Tamil</td><td>Rasa (male)</td><td>Rasa (female), Google (40 speakers)</td><td>5 · 4 · 4</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="lang-add">Adding a language</h3>
+  <ol>
+    <li>A speech model: a fine-tuned Whisper converted to CTranslate2 in <code>voice/models/whisper</code>, listed in <code>LANGUAGE_MODELS</code>.</li>
+    <li>A voice: Piper or another engine in <code>PIPER_CATALOGUE</code>, and a default in <code>AppSettings.Phone.DEFAULT_VOICES</code>.</li>
+    <li>A <code>Phrases</code> subclass, added to <code>Phrases.of</code> and <code>Phrases.SUPPORTED</code>.</li>
+    <li>A <code>Gloss</code> table (and the script's Unicode block in <code>Indic</code> if it's new).</li>
+    <li>An eval file <code>calls-xx.json</code> and a test in <code>CallEvalTest</code>, then a native speaker's test calls.</li>
+  </ol>
+</section>
+
+<!-- ============================ PHONE LINE ============================ -->
+<section id="phone">
+  <div class="kicker">Section 7</div>
+  <h2>How the phone line works</h2>
+  <p class="sub">Twilio media streams carry the call's audio both ways; Order Desk does its own voice detection, barge-in and recording.</p>
+
+  <h3 id="ph-audio">The audio path of one turn</h3>
+  <ol class="route">
+    <li><b class="t">μ-law frames in</b><p>20 ms frames at 8 kHz arrive as base64 over the WebSocket and are decoded to PCM.</p><div class="meta">MediaStreams → PhoneSession.media</div></li>
+    <li><b class="t">Voice detection</b><p>An adaptive noise floor; speech starts after 3 loud frames and ends after 550 ms of quiet. Utterances under 300 ms are dropped, 300 ms of pre-roll is kept, and anything over 20 s is cut.</p><div class="meta">Listener</div></li>
+    <li class="hot"><b class="t">Barge-in</b><p>If the caller speaks for 240 ms over the assistant (with a doubled threshold for echo), playback is cleared and the caller is heard.</p></li>
+    <li><b class="t">Transcribe and handle</b><p>As a WAV to the voice service, in the call's language; then the same Dialogue as the test line. Keypresses skip this and go in as the digit.</p></li>
+    <li><b class="t">Speak</b><p>Each sentence is synthesised, converted to 8 kHz μ-law, sent with a mark, and cached; Twilio echoes the mark when it has played. The fixed phrases (and the language menu) are made ahead of time at start-up.</p></li>
+  </ol>
+  <p>Measured on an M3 Pro: fixed phrases start 0.7–0.8 s after the caller stops; replies made for the moment start in about 2–2.3 s, mostly speech synthesis (much less with Piper).</p>
+
+  <h3 id="ph-ring">Ring-through, recording and texts</h3>
+  <ul>
+    <li><b>Ring-through</b>: if the assistant is off, the voice service is down, or it's already on <code>twilio.maxCalls</code> (3) calls, the call rings the desk phone straight away.</li>
+    <li><b>Recording</b>: announced in the first sentence. Both sides go into a stereo WAV (caller left, assistant right), kept 7 days by default and deleted overnight.</li>
+    <li><b>Texts</b>: "your order #101 is ready" when the kitchen marks it ready. STOP and START replies are honoured.</li>
+  </ul>
+</section>
+
+<!-- ============================ TUNE ============================ -->
+<section id="tune">
+  <div class="kicker">Section 8</div>
+  <h2>How to tweak the system</h2>
+  <p class="sub">Measure first with the evals, change one thing, measure again.</p>
+
+  <h3 id="tune-where">Where settings live</h3>
+  <p>Settings are JSON per location in the <code>setting</code> table, edited on the Settings page (owner only) and validated on save. New fields carry defaults, so older settings keep working. Changes apply to the next call or order.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Setting</th><th>Default</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr><td><code>kitchen.slotCapacityMinutes</code></td><td>36</td><td>Prep-minutes each 15-minute slot holds. Lower it if orders run late.</td></tr>
+      <tr><td><code>kitchen.packingMinutes</code></td><td>3</td><td>Added to every order's lead time.</td></tr>
+      <tr><td><code>languages.enabled</code>, <code>languages.greeting</code></td><td>all · <code>en</code></td><td>Which languages the menu offers (of those ready: English, Telugu, Tamil), and the language of the welcome.</td></tr>
+      <tr><td><code>phone.voice</code>, <code>phone.voices.te</code>, <code>phone.voices.ta</code></td><td><code>af_heart</code> · Maya · Rasa (male)</td><td>The voice for each language.</td></tr>
+      <tr><td><code>phone.voiceSpeed</code></td><td>1.0</td><td>0.7 to 1.4.</td></tr>
+      <tr><td><code>phone.minConfidence</code></td><td>−1.0</td><td>Below this the caller is asked to repeat. Lower accepts more.</td></tr>
+      <tr><td><code>phone.handoffWaitSeconds</code></td><td>30</td><td>How long a handed-off call waits before a callback is promised.</td></tr>
+      <tr><td><code>ollama.chatModel</code>, <code>ollama.timeoutSeconds</code></td><td><code>llama3.2:3b</code> · 4</td><td>The fallback model and how long a call waits for it.</td></tr>
+      <tr><td><code>assistant.name</code>, <code>assistant.tone</code></td><td>blank · Professional</td><td>Who the assistant says it is, and how it sounds (Phone assistant page).</td></tr>
+      <tr><td><code>hours.enabled</code>, <code>hours.week</code></td><td>off · 11:00–22:00</td><td>Opening hours; outside them calls hear the closed message and end.</td></tr>
+      <tr><td><code>twilio.maxCalls</code></td><td>3</td><td>Calls the assistant takes at once; more ring through.</td></tr>
+      <tr><td><code>recording.*</code>, <code>transcripts.retentionDays</code></td><td>on · 7 days · owner · 30 days</td><td>Recording, retention and who can play back.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="tune-recipes">Recipes: symptom → what to change</h3>
+  <div class="recipe"><h4>Callers ask for a dish by a name the assistant doesn't know</h4><p>Add the name as another name on the menu item ("CTM", "chicken 65"). The Lexicon picks it up on the next turn. Prefer this over model changes.</p></div>
+  <div class="recipe"><h4>A Telugu or Tamil word isn't understood</h4><p>Check the turn's trace ("read as: …"). Add the word to the <code>Gloss</code> table in native script, add a case to <code>calls-te.json</code> / <code>calls-ta.json</code>, and run <code>mvn test</code>.</p></div>
+  <div class="recipe"><h4>Too many "Sorry, I didn't catch that"</h4><p>Lower <code>phone.minConfidence</code> a little (−1.2), or check the microphone and line. For one language, compare its transcripts in the call records.</p></div>
+  <div class="recipe"><h4>Pickup times are too optimistic</h4><p>Lower <code>kitchen.slotCapacityMinutes</code>, and check items' prep minutes.</p></div>
+  <div class="recipe"><h4>The model step is slow or wrong</h4><p>Run the evals with the model; if cart accuracy is under 95 %, try a local 8B model, then a hosted model for the action call only (the decided escalation path).</p></div>
+
+  <h3 id="tune-runtime">Runtime and environment</h3>
+  <pre><code>./orderdesk.sh start|stop|restart|status|logs   # app on :8585 and the voice service on :8587
+ORDERDESK_DATA_DIR=/path ORDERDESK_PORT=8595    # a scratch instance for testing
+cd frontend &amp;&amp; npx ng build &amp;&amp; cd .. &amp;&amp; mvn -q package</code></pre>
+  <div class="note">Rebuilding <code>target/orderdesk.jar</code> under a running instance can break it; stop it first, or test a second instance from <code>target/classes</code>. After editing <code>voice_service.py</code>, restart the voice service.</div>
+
+  <h3 id="tune-eval">Measure before you tune</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>Set</th><th class="num">Calls</th><th>Parser alone</th><th>Run with</th></tr></thead>
+    <tbody>
+      <tr><td><code>calls-en.json</code></td><td class="num">39</td><td>38/39 exact (97 %)</td><td rowspan="3"><code>mvn test</code> (fails under 90 %); with a model: <code>mvn test -DskipFrontend -Dtest=CallModelEvalTest -Deval.model=llama3.2:3b</code></td></tr>
+      <tr><td><code>calls-te.json</code></td><td class="num">14</td><td>14/14</td></tr>
+      <tr><td><code>calls-ta.json</code></td><td class="num">15</td><td>15/15</td></tr>
+    </tbody>
+  </table></div>
+  <p>Scores: exact cart, line F1, the call's outcome (order, handoff, ended), name, phone, allergy and time where expected, and model time. The Telugu and Tamil sets are text written the way speech recognition spells it; real callers are the next test.</p>
+</section>
+
+<!-- ============================ API ============================ -->
+<section id="api">
+  <div class="kicker">Section 9</div>
+  <h2>API reference (main endpoints)</h2>
+  <p class="sub">JSON everywhere; errors are <code>{"error": "message"}</code>. The full list is in the README.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Method and path</th><th>Who</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td><code>POST /api/setup</code></td><td>the server itself</td><td>Creates the shop and owner.</td></tr>
+      <tr><td><code>POST /api/auth/login</code></td><td>anyone</td><td><code>{username, password}</code></td></tr>
+      <tr><td><code>GET</code> / <code>PUT /api/settings</code></td><td>owner</td><td>The shop's settings; replaced whole and validated.</td></tr>
+      <tr><td><code>GET /api/events</code></td><td>signed in</td><td>Server-sent events: <code>order</code>, <code>menu</code>, <code>call</code>.</td></tr>
+      <tr><td><code>GET /api/menu</code> and <code>/api/menu/…</code></td><td>signed in · owner</td><td>The menu; create, change, archive; 86 with <code>…/available</code>.</td></tr>
+      <tr><td><code>POST /api/orders/check</code></td><td>owner, receptionist</td><td>Prices a draft and quotes a time without placing it.</td></tr>
+      <tr><td><code>POST /api/orders</code>, <code>PUT /api/orders/{id}</code></td><td>owner, receptionist</td><td>Places or changes an order; 400 with <code>problems</code> if it can't.</td></tr>
+      <tr><td><code>POST /api/orders/{id}/actions</code></td><td>signed in</td><td><code>{action, reason?}</code>; 409 if someone moved it first.</td></tr>
+      <tr><td><code>POST /api/calls</code></td><td>owner, receptionist</td><td>Starts a test-line call; returns the call with <code>stage</code> (<code>LANGUAGE</code> while choosing) and <code>language</code>.</td></tr>
+      <tr><td><code>POST /api/calls/{id}/say</code></td><td>owner, receptionist</td><td><code>{text}</code>; a digit picks a language during the menu.</td></tr>
+      <tr><td><code>POST /api/calls/{id}/audio</code></td><td>owner, receptionist</td><td>Recorded audio; transcribed in the call's language (or detected while choosing). <code>{heard, millis, call}</code></td></tr>
+      <tr><td><code>GET /api/calls/{id}/turns/{seq}/speech?part=n</code></td><td>owner, receptionist</td><td>A sentence of an assistant turn as WAV, in its language's voice.</td></tr>
+      <tr><td><code>POST /api/calls/{id}/take-over</code></td><td>owner, receptionist</td><td>Stops the assistant; returns the cart as an order draft.</td></tr>
+      <tr><td><code>GET /api/call-records/{id}</code>, <code>…/recording</code></td><td>owner · allowed roles</td><td>Transcript with traces; the stereo recording (audited).</td></tr>
+      <tr><td><code>POST /twilio/voice</code>, <code>WS /twilio/media</code></td><td>Twilio (signed · token)</td><td>Incoming call TwiML; the call's audio both ways, including keypresses.</td></tr>
+      <tr><td><code>POST /twilio/dial-done</code>, <code>POST /twilio/sms</code></td><td>Twilio (signed)</td><td>Desk phone answered or not; STOP and START texts.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<footer>Order Desk · technical documentation · 2026-11-28 · phases 0–3 built; English, Telugu and Tamil. Sources: README.md, docs/01–06, and the code.</footer>
+</main>
+
+</div>
+
+<script>
+{
+  const tree = document.getElementById('tree');
+  const filter = document.getElementById('filter');
+  const hits = document.getElementById('hits');
+  const spine = document.getElementById('spine');
+  const toggle = document.getElementById('toggle');
+  const groups = [...document.querySelectorAll('#doc > header, #doc > section')].map((sec) => {
+    const h = sec.querySelector('h1, h2');
+    const kids = [...sec.querySelectorAll('h3[id], .card[id]')].map((el) => ({ id: el.id, title: (el.querySelector('h4')?.textContent ?? el.textContent).trim() }));
+    return { id: sec.id, title: sec.id === 'overview' ? 'Overview' : h.textContent.trim(), kids };
+  });
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  tree.innerHTML = groups.map((g) => `<details open data-g="${g.id}"><summary><a href="#${g.id}">${esc(g.title)}</a></summary><ul>${g.kids.map((k) => `<li><a href="#${k.id}" data-id="${k.id}">${esc(k.title)}</a></li>`).join('')}</ul></details>`).join('');
+
+  // Text each explorer entry stands for: a subsection runs until the next h3, a card is itself.
+  const textOf = {};
+  for (const g of groups) {
+    const sec = document.getElementById(g.id);
+    textOf[g.id] = sec.textContent.toLowerCase();
+    for (const k of g.kids) {
+      const el = document.getElementById(k.id);
+      let t = el.textContent;
+      if (el.tagName === 'H3') { let n = el.nextElementSibling; while (n && n.tagName !== 'H3' && n.tagName !== 'FOOTER') { t += ' ' + n.textContent; n = n.nextElementSibling; } }
+      textOf[k.id] = t.toLowerCase();
+    }
+  }
+
+  const mark = (a, title, q) => {
+    if (!q) { a.textContent = title; return; }
+    const i = title.toLowerCase().indexOf(q);
+    a.innerHTML = i < 0 ? esc(title) : esc(title.slice(0, i)) + '<mark>' + esc(title.slice(i, i + q.length)) + '</mark>' + esc(title.slice(i + q.length));
+  };
+  const run = () => {
+    const q = filter.value.trim().toLowerCase();
+    let shown = 0;
+    for (const g of groups) {
+      const d = tree.querySelector(`[data-g="${g.id}"]`);
+      let any = false;
+      for (const k of g.kids) {
+        const a = d.querySelector(`[data-id="${k.id}"]`);
+        const ok = !q || textOf[k.id].includes(q);
+        a.parentElement.classList.toggle('gone', !ok);
+        mark(a, k.title, q);
+        if (ok) { any = true; if (q) shown++; }
+      }
+      const self = !q || textOf[g.id].includes(q);
+      d.classList.toggle('gone', !(any || self));
+      if (q && (any || self)) d.open = true;
+    }
+    hits.textContent = q ? (shown ? `${shown} ${shown === 1 ? 'topic mentions' : 'topics mention'} “${filter.value.trim()}”` : `Nothing mentions “${filter.value.trim()}”`) : '';
+  };
+  filter.addEventListener('input', run);
+
+  // Highlight where the reader is.
+  const links = new Map([...tree.querySelectorAll('a[data-id]')].map((a) => [a.dataset.id, a]));
+  const targets = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+  let current = null;
+  const spy = () => {
+    let best = null;
+    for (const el of targets) { if (el.getBoundingClientRect().top < 140) best = el; else break; }
+    const a = best ? links.get(best.id) : null;
+    if (a !== current) { current?.classList.remove('on'); a?.classList.add('on'); current = a; }
+  };
+  addEventListener('scroll', spy, { passive: true });
+  spy();
+
+  toggle.addEventListener('click', () => { const o = spine.classList.toggle('open'); toggle.setAttribute('aria-expanded', String(o)); toggle.textContent = o ? 'Close' : 'Contents'; });
+  tree.addEventListener('click', (e) => { if (e.target.closest('a') && spine.classList.contains('open')) { spine.classList.remove('open'); toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = 'Contents'; } });
+}
+</script>
+</body>
+</html>

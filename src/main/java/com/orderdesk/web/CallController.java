@@ -96,7 +96,7 @@ public class CallController {
             throw new IllegalArgumentException("No audio, or more than 5 MB.");
         }
         var cfg = settings.get(s.locationId()).phone;
-        var heard = voice.transcribe(cfg, audio, type, c.language(), vocabulary(s.locationId()));
+        var heard = voice.transcribe(cfg, audio, type, c.language(), calls.hearing(s, id), vocabulary(s.locationId()));
         if (heard.text().isBlank() || heard.text().matches("(?i)[\\s.,!?]*(thanks for watching|thank you for watching)?[\\s.,!?]*")) {
             // Silence or noise: say nothing back, or the assistant would talk over room noise.
             return new Heard("", heard.millis(), c);
@@ -104,7 +104,7 @@ public class CallController {
         if (heard.unclear(cfg.minConfidence)) {
             return new Heard("", heard.millis(), calls.notCaught(s, id));
         }
-        return new Heard(heard.text(), heard.millis(), calls.say(s, id, heard.text(), heard.millis()));
+        return new Heard(heard.text(), heard.millis(), calls.say(s, id, heard.text(), heard.millis(), heard.language()));
     }
 
     /** The menu's names, as words speech recognition should expect. */
@@ -132,7 +132,8 @@ public class CallController {
             }
             text = parts.get(part);
         }
-        byte[] wav = voice.speak(settings.get(CurrentUser.get().locationId()).phone, text);
+        byte[] wav = voice.speak(settings.get(CurrentUser.get().locationId()).phone, text,
+                VoiceClient.languageOf(text, calls.get(CurrentUser.get(), id).language()));
         return ResponseEntity.ok().contentType(MediaType.parseMediaType("audio/wav")).header("Cache-Control", "private, no-store").body(wav);
     }
 

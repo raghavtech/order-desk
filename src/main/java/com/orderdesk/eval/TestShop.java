@@ -34,6 +34,10 @@ public class TestShop implements Shop {
     private final long now;
     private final BiFunction<Conversation, String, Optional<OrderAgent.Understood>> model;
     public final List<Order> placed = new ArrayList<>();
+    /** The owner's persona choices, opening hours and today's announcement and specials; change them in tests. */
+    public com.orderdesk.config.AppSettings.Assistant assistant = new com.orderdesk.config.AppSettings.Assistant();
+    public com.orderdesk.config.AppSettings.Hours hours = new com.orderdesk.config.AppSettings.Hours();
+    public com.orderdesk.call.Today today = com.orderdesk.call.Today.NONE;
     private int nextNumber = 101;
 
     public TestShop(Menu menu, BiFunction<Conversation, String, Optional<OrderAgent.Understood>> model) {
@@ -49,6 +53,9 @@ public class TestShop implements Shop {
     @Override public boolean recording() { return true; }
     @Override public ZoneId zone() { return ZONE; }
     @Override public long now() { return now; }
+    @Override public com.orderdesk.config.AppSettings.Assistant assistant() { return assistant; }
+    @Override public com.orderdesk.config.OpeningHours hours() { return new com.orderdesk.config.OpeningHours(hours, ZONE); }
+    @Override public com.orderdesk.call.Today today() { return today; }
 
     @Override
     public Cart.Priced price(List<Cart.Line> lines, String allergyNote, Long requestedAt) {

@@ -134,6 +134,17 @@ public class SettingsService {
                 throw new IllegalArgumentException("\"" + code + "\" isn't a supported language. Supported: " + String.join(", ", Language.CODES) + ".");
             }
         }
+        OpeningHours.validate(s.hours);
+        for (var texts : List.of(s.assistant.greeting, s.assistant.goodbye, s.assistant.closed)) {
+            for (var e : texts.entrySet()) {
+                if (!Language.NAMES.containsKey(e.getKey())) {
+                    throw new IllegalArgumentException("\"" + e.getKey() + "\" isn't a language code.");
+                }
+                if (e.getValue() != null && e.getValue().length() > 300) {
+                    throw new IllegalArgumentException("Keep the assistant's messages under 300 characters; they're read aloud.");
+                }
+            }
+        }
         if (!s.languages.enabled.contains(s.languages.greeting)) {
             throw new IllegalArgumentException("The greeting language must be one of the languages that are turned on.");
         }
@@ -167,7 +178,24 @@ public class SettingsService {
         s.business.timeZone = s.business.timeZone.trim();
         s.business.currency = s.business.currency.trim().toUpperCase();
         s.business.callingCode = s.business.callingCode.trim();
-        s.languages.enabled = Language.CODES.stream().filter(s.languages.enabled::contains).toList();
+        // Only the languages the assistant can speak yet; older settings had all six on.
+        s.languages.enabled = Language.READY.stream().filter(s.languages.enabled::contains).toList();
+        if (s.languages.enabled.isEmpty()) {
+            s.languages.enabled = List.of("en");
+        }
+        if (!s.languages.enabled.contains(s.languages.greeting)) {
+            s.languages.greeting = s.languages.enabled.get(0);
+        }
+        s.assistant.name = s.assistant.name.trim();
+        s.assistant.instructions = s.assistant.instructions.trim();
+        for (var texts : List.of(s.assistant.greeting, s.assistant.goodbye, s.assistant.closed)) {
+            texts.replaceAll((k, v) -> v == null ? "" : v.trim().replaceAll("\\s+", " "));
+            texts.values().removeIf(String::isEmpty);
+        }
+        for (AppSettings.Day d : s.hours.week) {
+            d.open = OpeningHours.time(d.open).toString();
+            d.close = d.close.trim().equals("24:00") ? "00:00" : OpeningHours.time(d.close).toString();
+        }
         List<Role> roles = new ArrayList<>();
         for (Role r : Role.values()) {
             if (s.recording.playbackRoles.contains(r)) {

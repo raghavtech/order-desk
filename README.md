@@ -11,7 +11,7 @@ In a small shop, one person at the front answers the phone, writes down orders, 
 
 It runs on one machine in the shop (local speech recognition, speech synthesis and LLM), so the kitchen keeps working without internet and running costs are just the phone line and SMS.
 
-**Status:** phases 0 to 3 are built, in English. Order Desk is an order system, and its phone assistant answers a real Twilio number, or a browser test line. It takes orders, rings the desk phone for a person, records calls and texts customers when their order is ready. Next: the other five languages. See the [delivery plan](docs/04-design.md#11-delivery-plan).
+**Status:** phases 0 to 3 are built, in English, Telugu and Tamil. Order Desk is an order system, and its phone assistant answers a real Twilio number, or a browser test line. It takes orders, rings the desk phone for a person, records calls and texts customers when their order is ready. Next: Hindi, Kannada and Spanish. See the [delivery plan](docs/04-design.md#11-delivery-plan).
 
 ## Run it
 
@@ -28,6 +28,7 @@ Voice service, once:
 python3 -m venv voice/.venv && voice/.venv/bin/pip install -r voice/requirements.txt
 # Kokoro voices: kokoro-v1.0.onnx and voices-v1.0.bin into voice/models/kokoro/
 #   (https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0). Whisper downloads itself.
+voice/setup_languages.sh   # Telugu and Tamil: Piper voices, fine-tuned Whisper models, language detection (~1.5 GB)
 ollama pull llama3.2:3b
 ```
 
@@ -67,13 +68,25 @@ For frontend work, `cd frontend && npm start` serves the app on port 4200 with t
 - **Kitchen display** (everyone; kitchen accounts land on it): full-screen tickets in due-time order, with a countdown that turns amber 3 minutes before pickup and red when late. Allergies appear as a red banner, and spicy choices in red. A ticket changed after the kitchen started shows **CHANGED**. New and changed tickets flash and chime (tap once to allow sound). START and READY buttons, recall for recently finished tickets, and a station filter that each screen remembers.
 - **Order numbers** are 3 digits, start at 101 each day, and are easy to say on the phone. A new day's numbers skip any number an unfinished order from an earlier day still holds, and such orders are tagged "From yesterday" on the board.
 - **Live updates**: every screen listens to one event stream and reloads what changed. It reconnects on its own after a network drop.
-- **Phone assistant** (English so far): greets with the shop's name and says the call is recorded or transcribed. It takes the order, asks for missing choices ("Which spice level would you like for the tikka masala?"), handles corrections ("make that three", "drop the lassi", "swap the lassi for a chai"), and answers menu questions from the menu itself (price, allergens, vegetarian, spice). It also gets the caller's name, confirms their number, asks about allergies, agrees a pickup time, reads the order back with the total and the quoted time, and places it only after a yes. It looks up the status of an earlier order, and hands off to a person when asked, or after two turns it didn't understand.
+- **Phone assistant** (English, Telugu and Tamil): greets with the shop's name and says the call is recorded or transcribed. It takes the order, asks for missing choices ("Which spice level would you like for the tikka masala?"), handles corrections ("make that three", "drop the lassi", "swap the lassi for a chai"), and answers menu questions from the menu itself (price, allergens, vegetarian, spice). It also gets the caller's name, confirms their number, asks about allergies, agrees a pickup time, reads the order back with the total and the quoted time, and places it only after a yes. It looks up the status of an earlier order, and hands off to a person when asked, or after two turns it didn't understand.
   - **Asking like a good waiter**: when the caller's words fit several dishes ("a biryani", with Hyderabadi and Lucknowi biryani on the menu), it asks which one and lists them with prices, then asks for the protein (chicken, goat, lamb, prawn, vegetable, paneer or egg). The caller can answer by name or "the second one". Two dishes that share another name trigger this, so the owner controls it from the menu. "What do you recommend?" gets the dishes tagged **House special**, each with a short description from the menu. "What biryanis do you have?" and "What vegetarian dishes do you have?" list them.
   - **How it understands**: a menu parser built from the menu's names, the other names callers use, and the choices handles most of what callers say in a millisecond or two. Only when it can't account for the words is the local language model asked (about 1 turn in 50 in the evaluation). The model may only change the cart through menu ids, its additions must be things the caller actually named, and the cart validator checks everything. Prices, times and order numbers always come from data, never from the model.
+- **Telugu and Tamil**: with more than one language turned on (Settings → Languages), a call starts with a language menu: "Thanks for calling Spice Route. This call is recorded. For English, press or say 1. తెలుగు కోసం 2 నొక్కండి, లేదా చెప్పండి. தமிழுக்கு 3 அழுத்துங்கள், அல்லது சொல்லுங்கள்." Each line is spoken in its own language's voice. The caller presses a key (the phone line takes keypresses), or says the number or the language's name; a caller who goes straight into an order gets the language they ordered in. After two tries with no answer, the call goes on in the greeting language. The call then keeps that language to the end, and the call record shows "Language: Telugu." The test line shows a keypad while the menu is up. The assistant speaks the way the counter does: Telugu or Tamil sentences, with dish names, choices, prices and times as the menu gives them ("రెండు garlic naan మరియు 1 mango lassi. ఇంకా ఏమైనా కావాలా?"). Prices are said in words ("16 డాలర్లు 99 సెంట్లు").
+  - **Hearing it**: while the caller is choosing, the voice service detects the spoken language (SpeechBrain VoxLingua107, limited to the languages on offer). After that it listens only for the chosen language, with a Whisper model fine-tuned for it.
+  - **Understanding it**: the words are romanized ("చికెన్ బిర్యానీ" → "chiken biryani"), and the words that carry order meaning (numbers, yes and no, "that's all", "remove", spice, times, "how much") become the parser's English. Dish names are matched to the menu by sound, which tolerates the spellings speech recognition produces. Verb-final phrases are turned round ("garlic naan తీసేయండి" → "remove garlic naan"). Romanized Telugu or Tamil typed on the test line ("rendu samosa kavali") works too. An allergy note keeps the caller's own words for the kitchen.
+  - **Voices**: Piper, about 0.1 s a sentence. Maya (Telugu) and Rasa, male (Tamil) by default; Settings → Phone assistant has the others.
+- **Phone assistant page** (owner; receptionists see Today):
+  - **Today**: an announcement per language ("We're out of lamb today"), read after the greeting until a chosen day, and up to 4 specials for the day, mentioned in the greeting and offered first for "what do you recommend?" or "any specials?". Both expire on their own.
+  - **Personality**: the assistant's name ("This is Priya, the automated assistant"), a tone (Warm, Professional or Brief: written sentences in all three languages for the greeting, "anything else?", "sorry, I didn't catch that", the order confirmation and the goodbye), a voice per language, and speed. Prices, times and the read-back stay exact in every tone.
+  - **What it says**: the owner's own greeting, goodbye and closed message per language, with `{shop}` and `{opens}`. A blank box uses the built-in sentence; the recording notice always follows the greeting; English text is never read to a Telugu or Tamil caller.
+  - **Opening hours**: a week of hours (past midnight allowed). Outside them a call hears the closed message with when the shop next opens, in each language on offer, and ends (outcome "Closed"). The assistant answers "what time do you close?" and won't take a pickup time after closing.
+  - **Languages**: English, Telugu and Tamil on or off, and the greeting language; Hindi, Kannada and Spanish show as coming soon.
+  - **AI instructions**: notes added to the language model's instructions (it's asked only when the menu parser can't follow a caller).
+  - **What callers hear now**: the greeting, each language's welcome, the closed message and the goodbyes as text, each with a play button that speaks it as a call would.
 - **Test line** (owner, receptionist): call the shop from the browser, by voice (local speech recognition and speech, nothing leaves the machine) or by typing, as if from a given number. Shows what the assistant understood, and how, turn by turn.
 - **Live calls and callbacks** on the order board: each call with what the caller just said and the cart so far. A call handed to a person flashes; **Pick up** opens order entry with the caller's cart and details. If nobody picks up in time (Settings → Phone assistant), the caller is promised a callback, which shows on the board until marked done.
 - **Calls** (owner): every call with its transcript and how each turn was understood. Transcripts are deleted after the period in Settings.
-- **Evaluation** (owner): 30 scripted calls against the sample menu, run with the menu parser alone or with a fallback model. It reports exact-order accuracy (the target is 95 %), line accuracy, how each call ended, and model time.
+- **Evaluation** (owner): 39 scripted calls in English against the sample menu (`mvn test` also runs 14 in Telugu and 15 in Tamil), run with the menu parser alone or with a fallback model. It reports exact-order accuracy (the target is 95 %), line accuracy, how each call ended, and model time.
 - Light, dark and system themes.
 
 - **Phone line** (Twilio): the assistant answers calls to the shop's number, using the same conversation as the test line, over Twilio's media stream. Order Desk itself detects when the caller starts and stops speaking, and a caller can talk over the assistant to interrupt it. Speech recognition and speech run locally, and the fixed phrases are made ahead of time. A call handed to a person rings the **desk phone**, while the board flashes with the transcript and cart. If nobody answers, Twilio tells the caller they'll get a callback, which goes on the board. Every webhook must carry Twilio's signature, and each audio stream needs a one-time token.
@@ -82,7 +95,7 @@ For frontend work, `cd frontend && npm start` serves the app on port 4200 with t
 
 **Measured on an M3 Pro**, over a simulated phone line with real speech: fixed phrases ("What name should I put the order under?") start 0.7 to 0.8 s after the caller stops; replies made for the moment (repeating the order, the read-back) start in about 2 to 2.3 s, mostly speech synthesis.
 
-Not yet: the other five languages, listening in on a live call from the board, and a way for a caller to ask not to be recorded.
+Not yet: Hindi, Kannada and Spanish; Telugu and Tamil tested only with synthetic voices so far (see the evals); the callback message on the phone line is still in English (Twilio's own voice says it); listening in on a live call from the board, and a way for a caller to ask not to be recorded.
 
 ## API
 
@@ -102,7 +115,7 @@ All responses are JSON. Errors are `{"error": "message"}`. Sessions use the `OD_
 | `PUT /api/staff/{id}` | owner | `{name, role, active}` |
 | `POST /api/staff/{id}/password` | owner | `{password}`. Signs them out everywhere. |
 | `GET /api/settings` | owner | The shop's settings. |
-| `PUT /api/settings` | owner | Replaces the settings. Validated: a real time zone and currency, supported languages, the owner always in playback roles, an absolute recordings folder. |
+| `PUT /api/settings` | owner | Replaces the settings, including `assistant` (name, tone, greeting/goodbye/closed per language, specialsInGreeting, instructions) and `hours` (enabled, week of `{closed, open, close}`). Validated: a real time zone and currency, supported languages (ones not ready yet are dropped), seven days of valid hours, the owner always in playback roles, an absolute recordings folder. |
 | `GET /api/settings/defaults` | owner | Default settings. |
 | `GET /api/settings/info` | owner | Supported languages, and the recordings and data folders in use. |
 | `GET /api/system` | owner | Version, data folder, Ollama status and missing models. |
@@ -125,14 +138,17 @@ All responses are JSON. Errors are `{"error": "message"}`. Sessions use the `OD_
 | `GET /api/customers/lookup?phone=` | owner, receptionist | The customer with this number, or 204. |
 | `GET /api/calls/voice` | owner, receptionist | `{available}`: whether the voice service answers. |
 | `POST /api/calls` | owner, receptionist | `{callerPhone}`: starts a test-line call. Returns the call: `{id, stage, ended, cart, totalCents, turns: [{seq, speaker, text, path, trace, millis}], handoffReason, orderNumber, …}`. |
-| `POST /api/calls/{id}/say` | owner, receptionist | `{text}`: what the caller said, typed. |
-| `POST /api/calls/{id}/audio` | owner, receptionist | Recorded audio (WAV): transcribed on this machine, then handled like typed words. `{heard, millis, call}`. |
-| `GET /api/calls/{id}/turns/{seq}/parts`, `GET …/speech?part=n` | owner, receptionist | An assistant turn spoken, sentence by sentence (WAV). |
+| `POST /api/calls/{id}/say` | owner, receptionist | `{text}`: what the caller said, typed. During the language menu, a digit chooses that option, and so does the language's name. |
+| `POST /api/calls/{id}/audio` | owner, receptionist | Recorded audio (WAV): transcribed on this machine, then handled like typed words. During the language menu the spoken language is detected among those on offer; after it, only the chosen language is listened for. `{heard, millis, call}`; `call.language` is the call's language. |
+| `GET /api/calls/{id}/turns/{seq}/parts`, `GET …/speech?part=n` | owner, receptionist | An assistant turn spoken, sentence by sentence (WAV), in the voice for the call's language (`phone.voice` for English, `phone.voices.te` and `phone.voices.ta`); a sentence in Telugu or Tamil script uses that language's voice, so each line of the language menu is in its own voice. |
 | `GET /api/calls/live` | owner, receptionist | Calls in progress, handed-off calls first. |
 | `POST /api/calls/{id}/take-over` | owner, receptionist | Stops the assistant and returns `{call, draft}`: the cart and caller as an order draft. |
 | `GET /api/calls/{id}/draft`, `POST /api/calls/{id}/hang-up` | owner, receptionist | The call's cart as a draft; end the call. |
 | `GET /api/callbacks`, `POST /api/callbacks/{id}/done` | owner, receptionist | Callbacks owed to callers nobody could take. |
 | `GET /api/call-records`, `GET /api/call-records/{id}` | owner | Calls, and one call with its transcript. |
+| `GET /api/assistant/today`, `PUT /api/assistant/today` | owner, receptionist | Today's announcement and specials: `{announcement: {en, te, ta}, announceUntil, specials: [itemId]}`. Specials are for today; up to 4. Returns `{today, date}`. |
+| `GET /api/assistant/preview` | owner, receptionist | What callers hear now: `{greeting, greetingLanguage, languages: {en: {welcome, goodbye}, …}, closed, hoursOn, openNow}`. |
+| `GET /api/assistant/parts?text=&language=`, `GET /api/assistant/hear?text=&language=` | owner, receptionist | Text split into sentences with the language whose voice says each; one sentence as WAV. |
 | `GET /api/call-records/{id}/recording` | roles allowed in Settings | The call's recording (stereo WAV). Logged. |
 | `POST /twilio/voice` | Twilio (signed) | Incoming call: TwiML that connects the media stream, or rings the desk phone. |
 | `WS /twilio/media` | Twilio (one-time token) | The call's audio, both ways. |
@@ -152,14 +168,14 @@ Any API path not listed is owner-only, so a new endpoint stays closed until it's
   - `menu/`: the menu, allergens and the sample menu (`resources/menu/sample-indian-takeaway.json`);
   - `order/`: the cart validator (prices and checks every cart; the phone assistant will use it too), pickup quotes, orders, customers and the scheduler that fires later orders;
   - `events/`: the live event stream;
-  - `call/`: the phone assistant: `Dialogue` (the conversation, step by step), `OrderParser` and `Lexicon` (understanding from the menu's words), `OrderAgent` (the language-model fallback), `CartEdit`, `Phrases` (everything it says, kept apart for translation), `CallService` (live calls, handoff, callbacks) and `VoiceClient`;
+  - `call/`: the phone assistant: `Dialogue` (the conversation, step by step), `OrderParser` and `Lexicon` (understanding from the menu's words), `OrderAgent` (the language-model fallback), `CartEdit`, `Phrases` (everything it says; `PhrasesTe` and `PhrasesTa` in Telugu and Tamil), `Indic` and `Gloss` (reading Telugu and Tamil as the parser's English), `CallService` (live calls, handoff, callbacks) and `VoiceClient`;
   - `phone/`: the Twilio line: webhooks (`TwilioController`), media streams (`MediaStreams`, `PhoneSession`, `Listener` for speech detection, `Recorder`), μ-law audio (`Audio`), signatures, the REST client and texts (`SmsService`);
-  - `eval/`: the scripted calls (`resources/eval/calls-en.json`) and their scoring. `mvn test` runs them with the parser alone; `mvn test -DskipFrontend -Dtest=CallModelEvalTest -Deval.model=llama3.2:3b` runs them with a model.
+  - `eval/`: the scripted calls (`resources/eval/calls-en.json`, and `calls-te.json` and `calls-ta.json` in Telugu and Tamil) and their scoring. `mvn test` runs them with the parser alone; `mvn test -DskipFrontend -Dtest=CallModelEvalTest -Deval.model=llama3.2:3b` runs them with a model.
   - `web/`: controllers and the host and origin checks;
   - `system/`: the Ollama check.
 - `src/main/resources/db/migration/`: Flyway migrations. They use SQL that also runs on PostgreSQL, so a hosted version can swap the driver.
 - `frontend/`: the Angular app (standalone components and signals).
-- `voice/`: the local voice service (Python): Whisper speech recognition and Kokoro speech, copied from ResolveDesk. `voice/voice.sh start|stop|status`.
+- `voice/`: the local voice service (Python): Whisper speech recognition and Kokoro speech, copied from ResolveDesk; for Telugu and Tamil, fine-tuned Whisper models, Piper voices and language detection (`voice/setup_languages.sh`). `voice/voice.sh start|stop|status`.
 - `orderdesk.sh`: start, stop, status and logs, for the app and the voice service.
 
 ## Documents
@@ -170,6 +186,8 @@ Any API path not listed is owner-only, so a new endpoint stays closed until it's
 4. [Design](docs/04-design.md): architecture, components, data model, the call and order state machines, how the agent understands orders, quoting and capacity, screens, integrations, evaluation, security, and the delivery plan.
 5. [What we reuse from ResolveDesk](docs/05-reuse-from-resolve-desk.md): the voice service, call handling, agent pattern, search, evals, auth and UI shell.
 6. [Open questions](docs/06-open-questions.md): decisions still to make, each with a recommendation.
+
+**Technical documentation**: [docs/orderdesk-technical-docs.html](docs/orderdesk-technical-docs.html) is a standalone page (open it in a browser) with an explorer: the stack, architecture, how orders and pickup times work, the phone assistant, Telugu and Tamil, the phone line, tuning recipes and the main API.
 
 ## Related
 

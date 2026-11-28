@@ -23,6 +23,8 @@ import { CallAudio, MicState } from './call-audio';
     .bubble.CALLER .meta { color: inherit; opacity: .8; }
     .trace { font: 11px/1.4 var(--mono); color: var(--muted); margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .say { display: flex; gap: 8px; margin-top: 12px; }
+    .keypad { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
+    .keypad .btn { min-width: 44px; font-size: 16px; }
     .say input { flex: 1; font-size: 15px; padding: 9px 12px; }
     .mic { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
     .mic .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line-strong); }
@@ -82,6 +84,14 @@ import { CallAudio, MicState } from './call-audio';
               @if (sending()) { <div class="bubble AI pending muted" aria-label="The assistant is replying">…</div> }
             </div>
             @if (note(); as n) { <p class="muted small" role="status">{{ n }}</p> }
+            @if (!call()!.ended && call()!.stage === 'LANGUAGE') {
+              <div class="keypad" role="group" aria-label="Phone keypad">
+                <span class="muted small">Keypad</span>
+                @for (k of ['1', '2', '3']; track k) {
+                  <button type="button" class="btn" [disabled]="sending()" (click)="press(k)">{{ k }}</button>
+                }
+              </div>
+            }
             @if (!call()!.ended) {
               <form class="say" (submit)="send($event)">
                 <input #t type="text" [placeholder]="audio ? 'Or type what the caller says' : 'Type what the caller says'" aria-label="What the caller says"
@@ -143,7 +153,7 @@ export class TestLinePage implements OnDestroy {
   readonly stageLabel = computed(() => {
     const s = this.call()?.stage ?? '';
     return ({
-      ORDERING: 'Taking the order', NAME: 'Asking for a name', PHONE: 'Confirming the number', PHONE_NUMBER: 'Asking for a number',
+      LANGUAGE: 'Choosing a language', ORDERING: 'Taking the order', NAME: 'Asking for a name', PHONE: 'Confirming the number', PHONE_NUMBER: 'Asking for a number',
       ALLERGY: 'Asking about allergies', TIME: 'Asking for a pickup time', READBACK: 'Reading the order back', PLACED: 'Order placed',
       STATUS_NUMBER: 'Asking for an order number', HANDOFF: 'Waiting for staff to pick up', ENDED: 'Ended',
     } as Record<string, string>)[s] ?? s;
@@ -218,6 +228,12 @@ export class TestLinePage implements OnDestroy {
     } finally {
       this.sending.set(false);
     }
+  }
+
+  /** A key on the caller's phone: the phone line hands it on as the digit, so the test line does the same. */
+  press(key: string) {
+    this.text.set(key);
+    this.send(new Event('submit'));
   }
 
   async send(e: Event) {

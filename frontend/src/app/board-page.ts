@@ -254,7 +254,7 @@ export class BoardPage {
   }
 
   stage(s: string) {
-    return ({ ORDERING: 'ordering', NAME: 'giving a name', PHONE: 'confirming the number', PHONE_NUMBER: 'giving a number',
+    return ({ LANGUAGE: 'choosing a language', ORDERING: 'ordering', NAME: 'giving a name', PHONE: 'confirming the number', PHONE_NUMBER: 'giving a number',
       ALLERGY: 'allergies', TIME: 'pickup time', READBACK: 'confirming the order', PLACED: 'order placed', STATUS_NUMBER: 'checking an order' } as Record<string, string>)[s] ?? s.toLowerCase();
   }
 
