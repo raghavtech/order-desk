@@ -1,5 +1,7 @@
 # Order Desk
 
+![Order Desk: a host serves a walk-in customer while the AI assistant answers phone orders and the order board updates on the counter tablet](docs/images/order-desk-hero.png)
+
 Phone and counter order management for small restaurants and food stores, with an AI voice assistant that answers the phone.
 
 In a small shop, one person at the front answers the phone, writes down orders, carries them to the kitchen, answers "is it ready?" calls and serves walk-in customers, all at once. Most orders come by phone and are picked up. Order Desk:
